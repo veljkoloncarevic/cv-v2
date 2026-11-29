@@ -121,6 +121,65 @@ def group_items(items):
     return groups
 
 
+# --------------------------------------------------------------------------
+# Poems — the literature index shows cards and every poem gets its own reading
+# page, so these readers join item → section → page in one query.
+# --------------------------------------------------------------------------
+
+def get_poem(item_id):
+    """One visible poem item, plus the section and page it belongs to.
+
+    Only `poems` sections match, so a numeric id can never surface an arbitrary
+    hidden item through the public poem route.
+    """
+    return query(
+        """SELECT i.*,
+                  s.slug             AS section_slug,
+                  s.title            AS section_title,
+                  p.id               AS page_id,
+                  p.slug             AS page_slug,
+                  p.title            AS page_title,
+                  p.nav_label        AS page_nav_label,
+                  p.meta_description AS page_meta_description
+             FROM section_items i
+             JOIN sections s ON s.id = i.section_id
+             JOIN pages    p ON p.id = s.page_id
+            WHERE i.id = ? AND i.is_visible = 1
+              AND s.layout = 'poems' AND s.is_visible = 1 AND p.is_visible = 1""",
+        (item_id,),
+        one=True,
+    )
+
+
+def get_poem_neighbours(item):
+    """(previous, next) visible poems in the same section, in display order."""
+    rows = query(
+        "SELECT id, title FROM section_items "
+        "WHERE section_id = ? AND is_visible = 1 ORDER BY sort_order, id",
+        (item["section_id"],),
+    )
+    ids = [r["id"] for r in rows]
+    if item["id"] not in ids:
+        return None, None
+    pos = ids.index(item["id"])
+    prev_poem = rows[pos - 1] if pos > 0 else None
+    next_poem = rows[pos + 1] if pos + 1 < len(rows) else None
+    return prev_poem, next_poem
+
+
+def get_visible_poems():
+    """Every poem reachable on the public site — used by /sitemap.xml."""
+    return query(
+        """SELECT i.id, i.title
+             FROM section_items i
+             JOIN sections s ON s.id = i.section_id
+             JOIN pages    p ON p.id = s.page_id
+            WHERE i.is_visible = 1 AND s.layout = 'poems'
+              AND s.is_visible = 1 AND p.is_visible = 1
+            ORDER BY p.sort_order, p.id, s.sort_order, s.id, i.sort_order, i.id"""
+    )
+
+
 def next_sort_order(table, fk_col, fk_id):
     row = query(
         f"SELECT COALESCE(MAX(sort_order), 0) + 10 AS n FROM {table} WHERE {fk_col} = ?",

@@ -1,0 +1,32 @@
+{# Primary navigation bar, shared by the public pages.
+
+   Expects: nav_pages, profile, and `active_page_id` (optional — id of the page
+   whose nav item should be marked aria-current). #}
+<header class="topbar">
+  <div class="topbar__inner">
+    <button class="topbar__toggle" type="button" aria-expanded="false"
+            aria-controls="topnav" aria-label="Menu">
+      <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    </button>
+
+    <nav id="topnav" class="topnav" aria-label="Primary">
+      <ul class="topnav__list">
+        {% for p in nav_pages %}
+        <li>
+          <a href="{{ url_for('public.page', slug=p.slug) }}"
+             {% if active_page_id and p.id == active_page_id %}aria-current="page"{% endif %}>
+            {% if p.nav_icon %}<i class="fa-solid {{ p.nav_icon }}" aria-hidden="true"></i>{% endif %}
+            <span>{{ p.nav_label or p.title }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    {% if profile.pdf_path %}
+    <a class="btn-pdf" href="{{ url_for('public.upload', filename=profile.pdf_path) }}" download>
+      <i class="fa-solid fa-download" aria-hidden="true"></i> Download PDF version
+    </a>
+    {% endif %}
+  </div>
+</header>

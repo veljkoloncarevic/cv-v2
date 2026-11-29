@@ -22,7 +22,7 @@ app/
   schema.sql       users, profile, pages, sections, section_items
   seed.py          current live-site content as starting data
   auth.py          login/logout, @login_required, CSRF
-  public.py        /, /<slug>, /uploads/<file>, /robots.txt, /sitemap.xml
+  public.py        /, /<slug>, /poem/<id>, /uploads/<file>, /robots.txt, /sitemap.xml
   admin.py         CRUD for profile, pages, sections, items + reordering
   templates/       base.html, public/*, admin/*
   static/css       style.css (public), admin.css
@@ -44,9 +44,15 @@ Dockerfile, docker-compose.yml, .env.example
   - `publications` — consecutive items sharing a `group_label` render under one header with
     one conference logo, matching the current IcETRAN / TIE / Infoteh grouping
   - `text` — free paragraphs
-  - `poems` — verse: hard line breaks, the blank line between stanzas and any leading
-    indentation survive (`white-space: pre-wrap`); `title` is the poem title, `description`
-    the verse, `subtitle` an optional dedication, `date_text` e.g. the year
+  - `poems` — the Literature index. Every item renders as a card (title, optional
+    dedication, date, short preview) linking to its own reading page at `/poem/<id>`;
+    there the verse keeps hard line breaks, the blank lines between stanzas and any
+    leading indentation (`white-space: pre-wrap`), with previous/next links. `title`
+    is the poem title, `description` the verse, `subtitle` an optional dedication,
+    `date_text` e.g. the year. A pasted-in title line and "Name | Year" byline at the
+    top of `description` are skipped on output, since they already come from fields.
+    A page that contains a `poems` section is rendered single-column so the cards get
+    the full measure instead of half a resume split.
   - `tags` — pill list for skills/tools
 
 ## Run it locally
@@ -94,7 +100,8 @@ Put Caddy or nginx in front for TLS and proxy to `web:8000`. Keep `COOKIE_SECURE
 The original layout was desktop-locked. This rebuild is fluid-first:
 
 - Type and spacing scale with `clamp()` — no fixed px sizes in the shell.
-- Two-column grid collapses to one at **1100px**.
+- Two-column grid collapses to one at **1100px**. Pages with a `poems` section are
+  single-column at every width, and the poem cards reflow from a grid to one card per row.
 - At **720px**: hamburger nav, stacked hero (photo above text), contact bar goes vertical,
   justified text switches to ragged-right so narrow columns don't get rivers.
 - At **420px**: logos stack above entry text.
@@ -107,7 +114,10 @@ The original layout was desktop-locked. This rebuild is fluid-first:
 - Per-page `<title>`, meta description, canonical, Open Graph, Twitter card.
 - JSON-LD: `Person` for the profile, plus a `ScholarlyArticle` per publication with
   `isPartOf` pointing at the conference — Google reads your papers as structured records.
-- `/sitemap.xml` generated from the `pages` table, `/robots.txt` disallows `/admin`.
+- `/sitemap.xml` generated from the `pages` table plus every visible poem's reading
+  page, `/robots.txt` disallows `/admin`.
+- Poem pages carry their own canonical, Open Graph tags and a `CreativeWork` JSON-LD
+  record authored by the `Person`.
 - Real `<h1>`/`<h2>`/`<h3>` hierarchy, `loading="lazy"` on logos, width/height on images
   to avoid layout shift.
 

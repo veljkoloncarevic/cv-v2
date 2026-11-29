@@ -42,19 +42,24 @@
     </ul>
 
   {% elif s.layout == 'poems' %}
-    {% for it in block['items'] %}
-    <article class="poem">
-      <h3 class="poem__title">{{ it.title }}</h3>
-      {% if it.subtitle %}<p class="poem__dedication">{{ it.subtitle }}</p>{% endif %}
-      <div class="poem__body">{{ it.description }}</div>
-      {% if it.date_text or it.badge %}
-      <p class="poem__meta">{{ it.date_text }}{% if it.date_text and it.badge %} · {% endif %}{{ it.badge }}</p>
-      {% endif %}
-      {% if it.link_url %}
-      <p class="poem__link"><a href="{{ it.link_url }}" rel="noopener">Read more</a></p>
-      {% endif %}
-    </article>
-    {% endfor %}
+    <div class="poemlist">
+      {% for it in block['items'] %}
+      <article class="poemcard">
+        <h3 class="poemcard__title">
+          <a href="{{ url_for('public.poem', item_id=it.id) }}">{{ it.title }}</a>
+        </h3>
+        {% if it.subtitle %}<p class="poemcard__dedication">{{ it.subtitle }}</p>{% endif %}
+        {% set preview = it.description | poem_excerpt(it.title) %}
+        {% if preview %}<p class="poemcard__preview">{{ preview }}</p>{% endif %}
+        <p class="poemcard__foot">
+          {% if it.date_text %}<span class="poemcard__date">{{ it.date_text }}</span>{% endif %}
+          {% if it.badge %}<span class="poemcard__badge">{{ it.badge }}</span>{% endif %}
+          <span class="poemcard__cta">Read poem
+            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+        </p>
+      </article>
+      {% endfor %}
+    </div>
 
   {% elif s.layout == 'text' %}
     {% for it in block['items'] %}

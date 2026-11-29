@@ -47,6 +47,10 @@ def create_app(test_config=None):
     app.register_blueprint(auth.bp)
     app.register_blueprint(admin.bp)
 
+    # Poem cards need a one-line preview; verse itself keeps its line breaks.
+    app.add_template_filter(public.poem_excerpt)
+    app.add_template_filter(public.strip_poem_front_matter, "poem_body")
+
     @app.after_request
     def security_headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")

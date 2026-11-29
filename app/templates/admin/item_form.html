@@ -29,7 +29,7 @@
     <label>Badge <span class="muted">(publications)</span>
       <input name="badge" value="{{ item.badge if item else '' }}" placeholder="Published (M33)">
     </label>
-    <label>Link URL
+    <label>Link URL{% if section.layout == 'poems' %} <span class="muted">(optional — external version, shown under the poem)</span>{% endif %}
       <input name="link_url" type="url" value="{{ item.link_url if item else '' }}">
     </label>
     <label>Group label <span class="muted">(publications — identical labels render under one header)</span>
@@ -42,7 +42,7 @@
   </div>
 
   <label>Description
-    <span class="muted">{% if section.layout == 'poems' %}(poem text — line breaks and blank lines between stanzas are kept){% else %}(one paragraph per line){% endif %}</span>
+    <span class="muted">{% if section.layout == 'poems' %}(poem text — line breaks and stanza blank lines are kept; the Literature index only shows a preview){% else %}(one paragraph per line){% endif %}</span>
     <textarea name="description" rows="{{ 16 if section.layout == 'poems' else 8 }}">{{ item.description if item else '' }}</textarea>
   </label>
 

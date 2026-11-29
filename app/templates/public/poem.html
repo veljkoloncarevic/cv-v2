@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}{{ poem.title }} — {{ page_label }}{% endblock %}
+{% block description %}{{ description }}{% endblock %}
+
+{% block head_extra %}
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="article">
+<meta property="og:title" content="{{ poem.title }}">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:url" content="{{ canonical }}">
+{% if profile.photo_path %}
+<meta property="og:image" content="{{ config.SITE_URL.rstrip('/') }}{{ url_for('public.upload', filename=profile.photo_path) }}">
+{% endif %}
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{{ jsonld | safe }}</script>
+{% endblock %}
+
+{% block body %}
+<a class="skip-link" href="#main">Skip to content</a>
+
+{% set active_page_id = poem.page_id %}
+{% include "public/_topbar.html" %}
+
+<main id="main" class="poem-page">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ url_for('public.page', slug=poem.page_slug) }}">{{ page_label }}</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ poem.title }}</span>
+  </nav>
+
+  <article class="poem-full">
+    <p class="poem-full__eyebrow">{{ poem.section_title }}</p>
+    <h1 class="poem-full__title">{{ poem.title }}</h1>
+    {% if dedication %}<p class="poem-full__dedication">{{ dedication }}</p>{% endif %}
+    <p class="poem-full__meta">
+      <span>By {{ profile.full_name }}</span>
+      {% if poem.date_text %}<span>{{ poem.date_text }}</span>{% endif %}
+      {% if poem.badge %}<span>{{ poem.badge }}</span>{% endif %}
+    </p>
+    <div class="poem-full__body">{{ poem.description | poem_body(poem.title) }}</div>
+    {% if poem.link_url %}
+    <p class="poem-full__link">
+      <a href="{{ poem.link_url }}" rel="noopener">Original publication
+        <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+    </p>
+    {% endif %}
+  </article>
+
+  {% if prev_poem or next_poem %}
+  <nav class="poem-nav" aria-label="More poems">
+    {% if prev_poem %}
+    <a class="poem-nav__link" href="{{ url_for('public.poem', item_id=prev_poem.id) }}" rel="prev">
+      <span class="poem-nav__dir">← Previous</span>
+      <span class="poem-nav__title">{{ prev_poem.title }}</span>
+    </a>
+    {% endif %}
+    {% if next_poem %}
+    <a class="poem-nav__link poem-nav__link--next" href="{{ url_for('public.poem', item_id=next_poem.id) }}" rel="next">
+      <span class="poem-nav__dir">Next →</span>
+      <span class="poem-nav__title">{{ next_poem.title }}</span>
+    </a>
+    {% endif %}
+  </nav>
+  {% endif %}
+</main>
+
+<footer class="footer">
+  <p>&copy; {{ profile.full_name }}</p>
+</footer>
+{% endblock %}
