@@ -22,11 +22,12 @@ app/
   schema.sql       users, profile, pages, sections, section_items
   seed.py          current live-site content as starting data
   auth.py          login/logout, @login_required, CSRF
-  public.py        /, /<slug>, /poem/<id>, /uploads/<file>, /robots.txt, /sitemap.xml
+  public.py        /, /<slug>, /poem/<id>, /uploads/<file>, /favicon.ico, /sitemap.xml
   admin.py         CRUD for profile, pages, sections, items + reordering
   templates/       base.html, public/*, admin/*
   static/css       style.css (public), admin.css
   static/js        site.js (mobile nav toggle only)
+  static/icons     favicon.ico, 16/32 px PNGs, apple-touch-icon (the "VL" mark)
 wsgi.py            entry point
 Dockerfile, docker-compose.yml, .env.example
 ```
@@ -111,6 +112,10 @@ The original layout was desktop-locked. This rebuild is fluid-first:
 ## SEO
 
 - Full HTML on first response — nothing renders client-side.
+- One site icon everywhere: every template (public pages, poems, 404, admin) declares
+  the same `favicon.ico` / 16 px / 32 px / `apple-touch-icon` set from `static/icons`,
+  and `/favicon.ico` + `/apple-touch-icon.png` are served directly so browsers that
+  probe those paths (bookmarks, home-screen shortcuts) still get the "VL" mark.
 - Per-page `<title>`, meta description, canonical, Open Graph, Twitter card.
 - JSON-LD: `Person` for the profile, plus a `ScholarlyArticle` per publication with
   `isPartOf` pointing at the conference — Google reads your papers as structured records.

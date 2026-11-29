@@ -238,6 +238,30 @@ def upload(filename):
     )
 
 
+# Browsers and mobile OSes probe these paths on their own for tabs, home-screen
+# shortcuts and bookmarks; serving them here means every page has the site icon
+# even when the page's <link rel="icon"> is not parsed.
+@bp.route("/favicon.ico")
+def favicon():
+    return send_from_directory(
+        os.path.join(current_app.static_folder, "icons"),
+        "favicon.ico",
+        mimetype="image/x-icon",
+        max_age=60 * 60 * 24 * 30,
+    )
+
+
+@bp.route("/apple-touch-icon.png")
+@bp.route("/apple-touch-icon-precomposed.png")
+def apple_touch_icon():
+    return send_from_directory(
+        os.path.join(current_app.static_folder, "icons"),
+        "apple-touch-icon.png",
+        mimetype="image/png",
+        max_age=60 * 60 * 24 * 30,
+    )
+
+
 @bp.route("/robots.txt")
 def robots():
     site_url = current_app.config["SITE_URL"].rstrip("/")
