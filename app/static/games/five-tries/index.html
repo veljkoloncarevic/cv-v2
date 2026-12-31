@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five Tries</title>
+<meta name="theme-color" content="#2e7d32">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="/static/games/shared/puzzle.css?v=1">
+<style>
+  :root {
+    --key: clamp(32px, 7.6dvh, 54px);
+    --chrome: calc(236px + 3 * var(--key));
+    --page: linear-gradient(#fbf3e2, #efdcb8); --text: #2c2415; --panel: #ffffffb8; --hover: #ffffff; --sheet: #ffffff;
+    --accent: #2f5d8a; --on-accent: #ffffff; --focus: #2f5d8a;
+    --tile: #ffffff; --edge: #cbbb98; --typed: #7d6c48; --ghost: #2e7d32;
+    /* The three marks differ in brightness, not just in hue, and "right place" also gets a ring,
+       so they can be told apart with low vision or colour blindness. */
+    --hit: #37a84c; --on-hit: #03140a; --near: #ffd84a; --on-near: #2b2200; --miss: #24272e; --on-miss: #ffffff; --ring: #ffffff;
+    --hit-edge: var(--hit); --near-edge: var(--near); --miss-edge: var(--miss); --round: 9px; --face: "Trebuchet MS", "Segoe UI", Roboto, sans-serif;
+  }
+  /* Desks (backgrounds) from the shop. */
+  :root[data-desk="mint"] { --page: linear-gradient(#def5ea, #a9dcc5); --edge: #a5c9ba; --typed: #4d7a68; }
+  :root[data-desk="lilac"] { --page: linear-gradient(#efe6fb, #cdb8ec); --edge: #c0b0d8; --typed: #715a94; }
+  :root[data-desk="library"] { --page: url(/static/games/five-tries/art/library.webp) center / cover; }
+  :root[data-desk="cafe"] { --page: url(/static/games/five-tries/art/cafe.webp) center / cover; }
+  :root:is([data-theme="dark"], [data-desk="night"]) {
+    --page: linear-gradient(#26221a, #15120c); --text: #f4ecdb; --panel: #ffffff1c; --hover: #ffffff30; --sheet: #2a261d;
+    --accent: #9cc4ec; --on-accent: #10202f; --focus: #cfe5fb;
+    --tile: #39342a; --edge: #6a6251; --typed: #b9ad92; --ghost: #7ddb83; --miss: #0d0c0a; --on-miss: #c9c2b3; --miss-edge: #4d473a;
+  }
+  :root[data-theme="dark"][data-desk="mint"] { --page: linear-gradient(#142a22, #0a1713); --sheet: #1c2f28; --tile: #2a3f37; }
+  :root[data-theme="dark"][data-desk="lilac"] { --page: linear-gradient(#251a38, #130c1f); --sheet: #2a2140; --tile: #3a3050; }
+  :root[data-theme="dark"][data-desk="library"] { --page: linear-gradient(#15100ac4, #15100ac4), url(/static/games/five-tries/art/library.webp) center / cover; }
+  :root[data-theme="dark"][data-desk="cafe"] { --page: linear-gradient(#15100ac4, #15100ac4), url(/static/games/five-tries/art/cafe.webp) center / cover; }
+  :root[data-desk="night"] { --page: url(/static/games/five-tries/art/desk.webp) center / cover; --sheet: #1f2140; --tile: #2b2f55; --edge: #6d73a8; --typed: #b8bdf0; }
+  /* On a picture, everything gets a backing so it stays easy to read. */
+  :root:is([data-desk="library"], [data-desk="cafe"]) { --panel: #fffaf0e6; }
+  :root[data-theme="dark"]:is([data-desk="library"], [data-desk="cafe"]) { --panel: #3a3428e6; }
+  :root[data-desk="night"] { --panel: #2b2f55e6; --hover: #444a80; }
+  :root:is([data-desk="library"], [data-desk="cafe"], [data-desk="night"]) :is(.bar, .stats > span) { padding: 2px 5px; border-radius: 12px; background: var(--panel); }
+  /* Letter tiles from the shop. */
+  :root[data-letters="contrast"] { --hit: #f5793a; --on-hit: #1c0b00; --near: #85c0f9; --on-near: #04182b; --ghost: #b8470d; }
+  :root[data-letters="contrast"]:is([data-theme="dark"], [data-desk="night"]) { --ghost: #ff9c69; }
+  :root[data-letters="round"] { --round: 50%; }
+  :root[data-letters="keycap"] :is(.tile, .key) { box-shadow: inset 0 -5px 0 #0003, inset 0 2px 0 #fff5; }
+  :root[data-letters="neon"] {
+    --tile: #0c1022; --edge: #46507e; --typed: #c7d0ff; --ghost: #62ff97; --hit: #35d674; --on-hit: #03140a; --near: #fff06a; --on-near: #2b2200; --miss: #171a26; --on-miss: #9aa1b8; --ring: #03301a;
+    --hit-edge: #62ff97; --near-edge: #ffe44f; --miss-edge: #3a4056;
+  }
+  :root[data-letters="neon"] :is(.tile, .key) { color: #eef1ff; }
+  :root[data-letters="neon"] [data-mark="hit"] { box-shadow: 0 0 10px #62ff9799; }
+  :root[data-letters="neon"] [data-mark="near"] { box-shadow: 0 0 10px #ffe44f80; }
+  :root[data-letters="gold"] { --edge: #c9962c; --typed: #a8741a; --hit-edge: #ffd86b; --near-edge: #a8741a; --miss-edge: #c9962c; }
+  :root[data-letters="gold"] .tile { box-shadow: inset 0 0 0 2px #ffe9a866, 0 2px 5px #0004; }
+  /* Writing from the shop. */
+  :root[data-writing="typewriter"] { --face: "Courier New", "Cutive Mono", monospace; }
+  :root[data-writing="newspaper"] { --face: Georgia, "Noto Serif", serif; }
+
+  .dialog p { white-space: pre-line; }
+  .app { --board: min(100vw - 20px, 520px); }
+  /* Larger text than the other games. The buttons stack their icon and label to make room. */
+  .controls .action { flex-direction: column; gap: 0; min-height: 46px; padding: 0 2px; font-size: 15px; line-height: 1.15; }
+  .modes button { font-size: 17px; }
+  .stats { font-size: 15px; }
+  .dialog { font-size: 18px; }
+  .shop h3 { font-size: 18px; }
+  .item, .item small { font-size: 16px; }
+  .toast { width: max-content; font-size: 17px; }
+  .board-wrap { display: grid; place-items: center; height: auto; }
+  .board { --gap: 5px; --tile-size: min((var(--board) - (var(--letters) - 1) * var(--gap)) / var(--letters), (100dvh - var(--chrome) - 4 * var(--gap)) / 5, 76px);
+    display: grid; grid-template-columns: repeat(var(--letters), var(--tile-size)); grid-auto-rows: var(--tile-size); gap: var(--gap); }
+  .tile { display: grid; place-items: center; border: 2px solid var(--edge); border-radius: var(--round); background: var(--tile);
+    font: 700 calc(var(--tile-size) * .68)/1 var(--face); text-transform: uppercase; }
+  .tile.typed { border-color: var(--typed); }
+  .tile.ghost { border-style: dashed; border-color: var(--ghost); color: var(--ghost) !important; }
+  .tile.pop { animation: pop .12s; }
+  :is(.tile, .key)[data-mark="hit"] { background: var(--hit); color: var(--on-hit) !important; border-color: var(--hit-edge); }
+  :is(.tile, .key)[data-mark="near"] { background: var(--near); color: var(--on-near) !important; border-color: var(--near-edge); }
+  :is(.tile, .key)[data-mark="miss"] { background: var(--miss); color: var(--on-miss) !important; border-color: var(--miss-edge); }
+  .tile[data-mark="hit"] { outline: max(2px, calc(var(--tile-size) * .05)) solid var(--ring); outline-offset: calc(var(--tile-size) * -.13); }
+  .tile.flip { animation: flip .5s ease-in-out var(--wait) backwards; }
+  .tile.cheer { animation: cheer .5s ease-out var(--wait); }
+  .tile.shake { animation: shake .4s; }
+  @keyframes pop { 50% { transform: scale(1.1); } }
+  @keyframes flip {
+    0% { transform: none; background: var(--tile); color: var(--text); border-color: var(--typed); box-shadow: none; outline-color: transparent; }
+    49.9% { transform: scaleY(0); background: var(--tile); color: var(--text); border-color: var(--typed); box-shadow: none; outline-color: transparent; }
+    50% { transform: scaleY(0); }
+  }
+  @keyframes cheer { 40% { transform: translateY(-22%); } }
+  @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+  .keys { display: grid; gap: 6px; }
+  .keys > div { display: flex; justify-content: center; gap: 4px; }
+  .key { flex: 1 1 0; min-width: 0; max-width: 10%; height: var(--key); padding: 0; border: 1px solid var(--edge); border-radius: 8px; background: var(--tile);
+    font: 700 clamp(21px, calc(var(--key) * .54), 28px)/1 var(--face); text-transform: uppercase; }
+  .key--wide { flex-grow: 1.6; max-width: 16%; font-family: inherit; font-size: 15px; text-transform: none; }
+  .key:active { transform: translateY(2px); }
+  .key svg { width: 20px; height: 20px; vertical-align: middle; }
+  @media (min-aspect-ratio: 11/10) {
+    .app { --board: min(46vw, 640px); --chrome: 24px; grid-template-columns: var(--board) min(50vw - 30px, 460px); }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="bar"><h1>Five Tries</h1><div id="tools" style="display:flex"></div></header>
+  <section class="info">
+    <div class="modes" id="modes" role="group" aria-label="Kind of word"></div>
+  </section>
+  <section class="stats">
+    <button class="purse" id="shop" type="button"></button>
+    <span>Word<br><span id="length"></span></span><span>Streak<br><span id="streak"></span></span><span>Best<br><span id="best"></span></span><span><span id="goalname"></span><br><span id="goal"></span></span>
+  </section>
+  <div class="board-wrap"><div class="board" id="board" role="group" aria-label="Your tries"></div></div>
+  <section class="controls">
+    <div class="actions">
+      <button class="action" id="reveal" type="button"></button>
+      <button class="action" id="ruleout" type="button"></button>
+      <button class="action" id="record" type="button"></button>
+      <button class="action" id="fresh" type="button"></button>
+    </div>
+    <div class="keys" id="keys" role="group" aria-label="Keyboard"></div>
+  </section>
+  <div class="sr" id="said" role="status"></div>
+</main>
+<script src="/static/games/shared/puzzle.js?v=2"></script>
+<script>
+// ---------- Settings ----------
+const NAME = 'five-tries', TRIES = 5;
+const MODES = {              // word lengths to pick from, and coins for winning
+  Random: { lengths: [4, 5, 6], coins: 6 },
+  Daily: { lengths: [6, 7, 8, 9, 10], coins: 25 },   // the same word for everyone that day
+};
+// Gold, silver and bronze: this many tries or fewer. Every hint counts as one more try.
+const MEDALS = ['Gold', 'Silver', 'Bronze'], TARGETS = [2, 3, 4];
+const RULE_OUT = 3;          // letters removed by one "rule out" hint
+const swatch = css => `<span class="swatch" style="background:${css}"></span>`, art = name => swatch(`url(/static/games/five-tries/art/${name}.webp) center / cover`);
+const sample = (css, letter = 'A') => `<span style="width:40px;height:40px;border-radius:9px;font-weight:700;${css}">${letter}</span>`;
+const SHELVES = [
+  { key: 'letters', title: 'Letter tiles', items: [
+    { id: 'classic', name: 'Classic', price: 0, look: sample('background:#37a84c;color:#03140a') },
+    { id: 'contrast', name: 'High contrast', price: 0, look: sample('background:#f5793a;color:#1c0b00') },
+    { id: 'round', name: 'Round', price: 30, look: sample('background:#ffd84a;color:#2b2200;border-radius:50%') },
+    { id: 'keycap', name: 'Keycaps', price: 60, look: sample('background:#37a84c;color:#03140a;box-shadow:inset 0 -5px 0 #0004,inset 0 2px 0 #fff6') },
+    { id: 'neon', name: 'Neon', price: 100, look: sample('background:#35d674;color:#03140a;box-shadow:0 0 8px #62ff97') },
+    { id: 'gold', name: 'Gold trim', price: 200, look: sample('background:#37a84c;color:#03140a;border:3px solid #ffd86b;box-shadow:0 2px 5px #0006') }] },
+  { key: 'desk', title: 'Desks', items: [
+    { id: 'paper', name: 'Paper', price: 0, look: swatch('linear-gradient(#fbf3e2, #efdcb8)') },
+    { id: 'mint', name: 'Mint', price: 30, look: swatch('linear-gradient(#def5ea, #a9dcc5)') },
+    { id: 'lilac', name: 'Lilac', price: 30, look: swatch('linear-gradient(#efe6fb, #cdb8ec)') },
+    { id: 'library', name: 'Library', price: 80, look: art('library') },
+    { id: 'cafe', name: 'Café', price: 100, look: art('cafe') },
+    { id: 'night', name: 'Night desk', price: 120, look: art('desk') }] },
+  { key: 'writing', title: 'Writing', items: [
+    { id: 'plain', name: 'Plain', price: 0, look: 'Abc' },
+    { id: 'typewriter', name: 'Typewriter', price: 40, look: '<span style="font-family:\'Courier New\',monospace">Abc</span>' },
+    { id: 'newspaper', name: 'Newspaper', price: 40, look: '<span style="font-family:Georgia,serif">Abc</span>' }] },
+];
+Puzzle.applyLooks(SHELVES);
+
+// ---------- Words ----------
+// words/answers.json has the familiar words to guess. words/<length>.txt has every word that counts as a try.
+let answers = null;
+const lists = {};
+async function get(file) {
+  const r = await fetch(`words/${file}?v=1`);
+  if (!r.ok) throw new Error(`${file}: ${r.status}`);
+  return r;
+}
+function wordList(length) {
+  lists[length] ||= get(`${length}.txt`).then(r => r.text()).then(t => new Set(t.split('\n')))
+    .catch(e => { delete lists[length]; throw e; });
+  return lists[length];
+}
+function pickWord(mode, today) {
+  const pick = avoid => {
+    const length = Puzzle.shuffle(MODES[mode].lengths)[0];
+    return Puzzle.shuffle(answers[length]).find(w => !avoid.includes(w));
+  };
+  if (mode === 'Daily') return Puzzle.seeded(`${NAME} ${today}`, () => pick([]));
+  const recent = Puzzle.load(`${NAME}-recent`, []), word = pick(recent);
+  Puzzle.store(`${NAME}-recent`, [word, ...recent].slice(0, 200));
+  return word;
+}
+// 'hit' right place, 'near' wrong place, 'miss' not in the word. A letter is only marked as often as the word has it.
+function check(guess, word) {
+  const marks = Array(word.length).fill('miss'), left = [...word];
+  [...guess].forEach((c, i) => { if (c === word[i]) { marks[i] = 'hit'; left[i] = ''; } });
+  [...guess].forEach((c, i) => {
+    const at = left.indexOf(c);
+    if (marks[i] === 'miss' && at >= 0) { marks[i] = 'near'; left[at] = ''; }
+  });
+  return marks;
+}
+
+// ---------- State ----------
+const $ = id => document.getElementById(id);
+let game = null, typed = '', busy = false;    // busy: checking a word or turning the tiles over
+let effect = '';                              // which animation the next draw plays: pop, shake, flip or cheer
+
+function newGame(mode) {
+  const today = Puzzle.day();
+  begin({ mode, day: today, word: pickWord(mode, today), guesses: [], shown: [], out: '', hints: 0, end: '' });
+  save();
+}
+function begin(state) {
+  game = state;
+  typed = effect = '';
+  busy = false;
+  wordList(game.word.length).catch(() => {});   // fetch it early, so the first try is checked at once
+  draw();
+}
+const save = () => { if (game) Puzzle.store(`${NAME}-game-${game.mode}`, game); };
+function restore(mode) {
+  const old = Puzzle.load(`${NAME}-game-${mode}`, null);
+  if (!old || typeof old.word !== 'string' || !Array.isArray(old.guesses) || (mode === 'Daily' ? old.day !== Puzzle.day() : old.end)) return false;
+  begin(old);
+  return true;
+}
+function openGame(mode) {          // each mode keeps its own unfinished word
+  if (!restore(mode)) newGame(mode);
+  Puzzle.store(`${NAME}-mode`, mode);
+}
+async function fresh() {
+  if (busy) return;
+  if (game.mode === 'Daily') return game.end ? share() : Puzzle.toast('There is one daily word a day');
+  if (!game.end && (game.guesses.length || game.hints)) {
+    const streak = Puzzle.streak(NAME);
+    const answer = await Puzzle.ask({ title: 'Give up on this word?', text: [streak ? `That ends your streak of ${streak}.` : 'You will see what it was.'],
+      buttons: [['Give up', true], ['Keep playing', false]] });
+    if (!answer) return;
+    lose();
+    Puzzle.toast(`It was ${game.word.toUpperCase()}`);
+  }
+  newGame(game.mode);
+}
+
+// ---------- Playing ----------
+const canPlay = () => game && !busy && !game.end;
+function type(letter) {
+  if (!canPlay() || typed.length >= game.word.length) return;
+  typed += letter;
+  effect = 'pop';
+  Puzzle.sound('tap');
+  draw();
+}
+function erase() {
+  if (!canPlay() || !typed) return;
+  typed = typed.slice(0, -1);
+  Puzzle.sound('erase');
+  draw();
+}
+function refuse(message) {
+  effect = 'shake';
+  Puzzle.sound('wrong');
+  Puzzle.buzz(40);
+  Puzzle.toast(message);
+  draw();
+}
+async function enter() {
+  if (!canPlay()) return;
+  const mine = game, guess = typed;
+  if (guess.length < mine.word.length) return refuse(`The word has ${mine.word.length} letters`);
+  if (mine.guesses.includes(guess)) return refuse('You already tried that');
+  busy = true;
+  let list;
+  try { list = await wordList(mine.word.length); } catch {
+    if (game === mine) { busy = false; Puzzle.toast("Couldn't load the word list. Check your connection"); }
+    return;
+  }
+  if (game !== mine) return;
+  busy = false;
+  if (!list.has(guess)) return refuse("That isn't in the word list");
+  mine.guesses.push(guess);
+  typed = '';
+  // The result is saved before the tiles turn, so reloading the page can't undo a try.
+  let result = null;
+  if (guess === mine.word) result = win();
+  else if (mine.guesses.length === TRIES) lose();
+  save();
+  busy = true;
+  effect = 'flip';
+  draw();
+  const marks = check(guess, mine.word);
+  marks.forEach((m, i) => setTimeout(() => { if (game === mine) Puzzle.sound(m === 'hit' ? 'place' : m === 'near' ? 'tap' : 'erase'); }, i * wait() + 250));
+  setTimeout(() => {
+    if (game !== mine) return;
+    busy = false;
+    $('said').textContent = [...guess].map((c, i) => `${c.toUpperCase()} ${SAY[marks[i]]}`).join(', ');
+    if (result) effect = 'cheer';
+    draw();
+    if (mine.end) finish(mine, result);
+  }, (marks.length - 1) * wait() + 520);
+}
+const SAY = { hit: 'right place', near: 'wrong place', miss: 'not in the word' };
+const wait = () => Math.min(220, 1500 / game.word.length);
+const score = g => g.guesses.length + g.hints;
+function count(slot) {             // slot 0 to 4: won in that many tries plus one; 5: lost
+  const tally = Puzzle.load(`${NAME}-tally`, Array(TRIES + 1).fill(0));
+  tally[slot]++;
+  Puzzle.store(`${NAME}-tally`, tally);
+}
+function win() {
+  game.end = 'won';
+  count(game.guesses.length - 1);
+  // The shared reward counts milliseconds, so one try is one second.
+  return Puzzle.reward(NAME, game.mode, score(game) * 1000, TARGETS, MODES[game.mode].coins, game.day);
+}
+function lose() {
+  game.end = 'lost';
+  count(TRIES);
+  Puzzle.endStreak(NAME);
+}
+const tries = n => `${n} ${n === 1 ? 'try' : 'tries'}`;
+async function finish(mine, result) {
+  if (result) {
+    Puzzle.sound('win');
+    Puzzle.buzz([40, 60, 40]);
+    Puzzle.confetti();
+  } else Puzzle.sound('wrong');
+  await new Promise(r => setTimeout(r, result ? 1100 : 500));
+  if (game !== mine || document.querySelector('dialog[open]')) return;
+  const daily = mine.mode === 'Daily', word = mine.word.toUpperCase();
+  const hints = mine.hints ? ` with ${mine.hints} ${mine.hints === 1 ? 'hint' : 'hints'}` : '';
+  const answer = await Puzzle.ask({
+    title: result ? (result.medal ? `${result.medal} medal!` : 'You got it!') : 'Out of tries',
+    text: result ? [`${word} in ${tries(mine.guesses.length)}${hints}.`, result.line,
+      `Win streak: ${result.run}.${daily ? ` Days in a row: ${result.days}.` : ''}`]
+      : [`The word was ${word}.`, daily ? 'A new daily word arrives tomorrow.' : 'Your next streak starts with the next word.'],
+    buttons: daily ? [['Share result', 'share'], ['Close', null]] : [['Next word', 'next'], ['Look at the board', null]],
+  });
+  if (answer === 'share') share();
+  if (answer === 'next' && game === mine) newGame(mine.mode);
+}
+function share() {                 // squares only, so it doesn't give the word away
+  const square = document.documentElement.dataset.letters === 'contrast' ? { hit: '🟧', near: '🟦', miss: '⬛' } : { hit: '🟩', near: '🟨', miss: '⬛' };
+  const rows = game.guesses.map(g => check(g, game.word).map(m => square[m]).join(''));
+  Puzzle.share([`Five Tries ${game.day}, ${game.word.length} letters: ${game.end === 'won' ? game.guesses.length : 'X'}/${TRIES}${game.hints ? ' ' + '💡'.repeat(game.hints) : ''}`,
+    ...rows, `${location.origin}/games/five-tries/`].join('\n'));
+}
+
+// ---------- Hints ----------
+function known() {                 // the best mark for each letter so far, and the places already found
+  const marks = {}, places = new Set(game.shown), rank = { miss: 1, near: 2, hit: 3 };
+  const guesses = busy ? game.guesses.slice(0, -1) : game.guesses;   // the row still turning over stays secret
+  for (const c of game.out) marks[c] = 'miss';
+  for (const g of guesses) check(g, game.word).forEach((m, i) => {
+    if (m === 'hit') places.add(i);
+    if (rank[m] > (rank[marks[g[i]]] || 0)) marks[g[i]] = m;
+  });
+  for (const i of game.shown) marks[game.word[i]] = 'hit';
+  return { marks, places };
+}
+function useHint(change, message) {
+  if (!Puzzle.spendHint()) {
+    Puzzle.toast('No hints left. Get more in the shop');
+    return Puzzle.shop(SHELVES);
+  }
+  change();
+  game.hints++;
+  save();
+  Puzzle.sound('match');
+  Puzzle.toast(message);
+  draw();
+}
+function reveal() {
+  if (!canPlay()) return;
+  const { places } = known(), hidden = [...game.word].map((_, i) => i).filter(i => !places.has(i));
+  if (hidden.length < 2) return Puzzle.toast('Only one letter left. You can do it!');
+  const at = Puzzle.shuffle(hidden)[0];
+  useHint(() => game.shown.push(at), `Letter ${at + 1} is ${game.word[at].toUpperCase()}. Counts as a try for medals`);
+}
+function ruleOut() {
+  if (!canPlay()) return;
+  const { marks } = known();
+  const useless = Puzzle.shuffle([...'abcdefghijklmnopqrstuvwxyz'].filter(c => !marks[c] && !game.word.includes(c))).slice(0, RULE_OUT);
+  if (!useless.length) return Puzzle.toast('Every letter left is in the word');
+  useHint(() => { game.out += useless.join(''); }, `Not in the word: ${useless.join(', ').toUpperCase()}. Counts as a try for medals`);
+}
+function record() {
+  if (busy) return;
+  const tally = Puzzle.load(`${NAME}-tally`, Array(TRIES + 1).fill(0)), played = tally.reduce((a, b) => a + b), most = Math.max(...tally, 1);
+  const line = (label, n) => `${label}  ${'█'.repeat(Math.round(n / most * 12)) || '·'} ${n}`;
+  Puzzle.ask({ title: 'Your record', text: [played ? `Words played: ${played}. Won: ${Math.round((played - tally[TRIES]) / played * 100)}%.` : 'No finished words yet.',
+    [...tally.slice(0, TRIES).map((n, i) => line(i + 1, n)), line('✗', tally[TRIES])].join('\n')], buttons: [['Close', true]] });
+}
+
+// ---------- Screen ----------
+const button = (place, label, className, onClick) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = className;
+  b.innerHTML = label;
+  b.onclick = onClick;
+  place.append(b);
+  return b;
+};
+const keyButtons = {};
+['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].forEach((letters, row) => {
+  const line = document.createElement('div');
+  $('keys').append(line);
+  if (row === 2) button(line, 'Enter', 'key key--wide', enter);
+  for (const c of letters) keyButtons[c] = button(line, c, 'key', () => type(c));
+  if (row === 2) button(line, Puzzle.icon('erase'), 'key key--wide', erase).setAttribute('aria-label', 'Erase');
+});
+const MODE_LABELS = { Random: 'Random word', Daily: 'Daily word' };
+const modeButtons = Object.keys(MODES).map(mode => {
+  const b = button($('modes'), MODE_LABELS[mode], '', () => { if (mode !== game?.mode && answers) { Puzzle.sound('tap'); openGame(mode); } });
+  b.mode = mode;
+  return b;
+});
+const action = (id, image, label, onClick) => {
+  $(id).innerHTML = `${Puzzle.icon(image)}<span>${label}</span>`;
+  $(id).onclick = () => { if (game) onClick(); };
+};
+action('reveal', 'hint', 'Letter', reveal);
+action('ruleout', 'shuffle', `Rule out ${RULE_OUT}`, ruleOut);
+action('record', 'notes', 'Record', record);
+action('fresh', 'fresh', 'New', fresh);
+$('reveal').title = 'Use a hint to see one letter';
+$('ruleout').title = `Use a hint to rule out ${RULE_OUT} letters`;
+$('shop').onclick = () => { if (!busy) Puzzle.shop(SHELVES); };
+addEventListener('puzzle-shop', () => { if (!busy) draw(); });
+
+function draw() {
+  if (!game) return;
+  const { word, guesses, mode } = game, last = guesses.length - 1, now = game.end ? -1 : guesses.length;
+  const board = $('board');
+  board.style.setProperty('--letters', word.length);
+  board.textContent = '';
+  for (let row = 0; row < TRIES; row++) {
+    const guess = guesses[row], marks = guess && check(guess, word);
+    for (let i = 0; i < word.length; i++) {
+      const t = document.createElement('div');
+      t.className = 'tile';
+      t.setAttribute('role', 'img');
+      let label = 'empty';
+      if (guess) {
+        t.textContent = guess[i];
+        t.dataset.mark = marks[i];
+        label = `${guess[i]}, ${SAY[marks[i]]}`;
+        if (row === last && (effect === 'flip' || effect === 'cheer')) {
+          t.classList.add(effect);
+          t.style.setProperty('--wait', `${effect === 'flip' ? i * wait() : i * 60}ms`);
+        }
+      } else if (row === now && !busy) {
+        if (typed[i]) {
+          t.textContent = label = typed[i];
+          t.classList.add('typed');
+          if (effect === 'pop' && i === typed.length - 1) t.classList.add('pop');
+        } else if (game.shown.includes(i)) {
+          t.textContent = word[i];
+          t.classList.add('ghost');
+          label = `hint: ${word[i]}`;
+        }
+        if (effect === 'shake') t.classList.add('shake');
+      }
+      t.setAttribute('aria-label', label);
+      board.append(t);
+    }
+  }
+  effect = '';
+  const { marks } = known();
+  for (const [c, b] of Object.entries(keyButtons)) {
+    if (marks[c]) b.dataset.mark = marks[c]; else delete b.dataset.mark;
+    b.setAttribute('aria-label', marks[c] ? `${c}, ${SAY[marks[c]]}` : c);
+  }
+  modeButtons.forEach(b => b.setAttribute('aria-pressed', b.mode === mode));
+  if (busy) return;                // coins and streak wait until the tiles have turned
+  $('reveal').lastChild.textContent = `Letter (${Puzzle.hints()})`;
+  $('reveal').disabled = $('ruleout').disabled = !!game.end;
+  $('fresh').lastChild.textContent = mode === 'Daily' && game.end ? 'Share' : 'New';
+  $('shop').innerHTML = `Shop<br><i class="coin"></i>${Puzzle.coins()}`;
+  $('shop').setAttribute('aria-label', `Shop, ${Puzzle.coins()} coins`);
+  $('length').textContent = `${word.length} letters`;
+  $('streak').textContent = Puzzle.streak(NAME);
+  const best = Puzzle.bestFor(NAME, mode, game.day), [next] = Puzzle.goal(best, TARGETS);
+  $('best').textContent = best ? tries(best / 1000) : '-';
+  $('goalname').textContent = next;
+  $('goal').textContent = next === 'Medal' ? 'Gold' : tries(TARGETS[MEDALS.indexOf(next)]);
+}
+addEventListener('click', e => { if (e.detail) document.activeElement?.blur?.(); });   // so Enter sends the word, not the last button tapped
+addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[a-z]$/i.test(e.key)) { document.activeElement?.blur?.(); if (!e.repeat) type(e.key.toLowerCase()); }
+  else if (e.key === 'Backspace') erase();
+  else if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { if (!e.repeat) enter(); }
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('visibilitychange', () => {   // left open overnight: show the new daily
+  if (!document.hidden && game?.mode === 'Daily' && game.day !== Puzzle.day() && (game.end || !game.guesses.length) && !document.querySelector('dialog[open]')) openGame('Daily');
+});
+Puzzle.toolbar($('tools'), { help: () => Puzzle.ask({ title: 'How to play', text: [
+  `Guess the hidden word in ${TRIES} tries. Every try has to be a real English word.`,
+  'After each try the tiles change colour:\nGreen with a ring: right letter, right place.\nYellow: the letter is in the word, but somewhere else.\nDark: the letter is not in the word.',
+  'Random words have 4 to 6 letters, and you can play as many as you like. The daily word has 6 to 10 letters, is the same for everyone and pays more coins.',
+  `One hint shows a letter or rules out ${RULE_OUT} letters. It counts as one more try for your medal, but doesn't use up a row.`,
+  'Coins, hints and tunes are shared with the other puzzle games. Colours hard to tell apart? High contrast tiles are free in the shop.'], buttons: [['Got it', true]] }) });
+
+(async function start() {
+  try {
+    const all = await (await get('answers.json')).json();
+    answers = Object.fromEntries(Object.entries(all).map(([n, words]) => [n, words.split(' ')]));
+  } catch {
+    await Puzzle.ask({ title: "Couldn't load the words", text: ['Check your connection and try again.'], buttons: [['Try again', true]] });
+    return start();
+  }
+  const mode = Puzzle.load(`${NAME}-mode`, 'Random');
+  openGame(MODES[mode] ? mode : 'Random');
+})();
+</script>
+</body>
+</html>

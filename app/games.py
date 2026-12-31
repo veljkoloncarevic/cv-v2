@@ -37,6 +37,16 @@ GAMES = [
         "help": "Match two tiles that are open on the left or right. Every board can be cleared. "
                 "Wins earn coins for new tiles, symbols, tables, tunes and hints.",
     },
+    {
+        "slug": "five-tries",
+        "icon": "icon.webp",
+        "tall": True,
+        "title": "Five Tries",
+        "tagline": "Guess the hidden word",
+        "description": "A word game with lofi music, medals, unlocks and a new daily word.",
+        "help": "Green is the right letter in the right place, yellow is the right letter in the wrong "
+                "place, and dark isn't in the word. Wins earn coins, and the daily word pays the most.",
+    },
 ]
 
 

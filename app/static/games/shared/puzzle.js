@@ -29,6 +29,12 @@ const Puzzle = (() => {
     { name: 'Slow Sunday', price: 80, bpm: 77, scale: [68, 70, 72, 75, 77, 80],
       chords: [[37, 56, 60, 63, 65], [36, 55, 58, 63, 67], [46, 56, 61, 65, 68], [39, 55, 58, 61, 65]],
       kick: 'x.....x..x......', snare: '....x.......x...', keys: 'x.....x...x.....', bass: { 0: 0, 6: 7, 9: 0, 14: -2 } },
+    { name: 'Page turner', price: 50, bpm: 72, scale: [67, 70, 72, 75, 77, 79],
+      chords: [[36, 58, 62, 63, 67], [41, 56, 60, 63, 67], [46, 56, 60, 62, 67], [39, 58, 62, 65, 67]],
+      kick: 'x......x..x.....', snare: '....x.......x...', keys: 'x......x........', bass: { 0: 0, 7: 0, 10: 7 } },
+    { name: 'Late library', price: 100, bpm: 68, scale: [69, 71, 74, 76, 78, 81],
+      chords: [[38, 54, 57, 61, 64], [35, 54, 57, 61, 62], [43, 54, 59, 62, 66], [45, 55, 59, 62, 66]],
+      kick: 'x.....x.x.......', snare: '....x.......x.x.', keys: 'x.....x.........', bass: { 0: 0, 6: 7, 12: 12 } },
   ];
   const TUNE_BARS = 32;
   const pitch = note => 440 * 2 ** ((note - 69) / 12);
@@ -334,7 +340,7 @@ const Puzzle = (() => {
   addEventListener('contextmenu', e => { if (matchMedia('(pointer: coarse)').matches) e.preventDefault(); });
 
   // ---------- Coins and shop ----------
-  // Both puzzle games share one wallet and the music. Always read from storage, so two open tabs agree.
+  // The puzzle games share one wallet and the music. Always read from storage, so two open tabs agree.
   const HINT_PACK = 3, HINT_PRICE = 15, FREE_HINTS = 3;
   const coins = () => load('puzzle-coins', 0);
   const hints = () => load('puzzle-hints', FREE_HINTS);
@@ -439,8 +445,8 @@ const Puzzle = (() => {
   // ---------- Medals, streaks and the daily challenge ----------
   const MEDALS = ['Gold', 'Silver', 'Bronze'], MEDAL_COINS = [6, 4, 2];
   const DAY = 86400000;
-  function day(offset = 0) {
-    const d = new Date(Date.now() + offset * DAY);
+  function day(offset = 0, from = Date.now()) {
+    const d = new Date(from + offset * DAY);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   const medal = (ms, targets) => targets.findIndex(s => ms < (s + 1) * 1000);   // 0 gold, 1 silver, 2 bronze, -1 none
@@ -453,9 +459,9 @@ const Puzzle = (() => {
   }
   const streak = name => load(`${name}-streak`, 0);
   const endStreak = name => store(`${name}-streak`, 0);
-  // Records a win and pays for it. Returns what to tell the player.
-  function reward(name, mode, ms, targets, base) {
-    const bests = load(`${name}-best`, {}), key = mode === 'Daily' ? `Daily ${day()}` : mode;
+  // Records a win and pays for it. Returns what to tell the player. date is the day a daily belongs to.
+  function reward(name, mode, ms, targets, base, date = day()) {
+    const bests = load(`${name}-best`, {}), key = mode === 'Daily' ? `Daily ${date}` : mode;
     const old = bests[key], record = !old || ms < old, got = medal(ms, targets);
     if (mode === 'Daily') for (const k of Object.keys(bests)) if (k.startsWith('Daily')) delete bests[k];
     if (record) bests[key] = ms;
@@ -465,8 +471,8 @@ const Puzzle = (() => {
     let days = 0;
     if (mode === 'Daily') {
       const last = load(`${name}-days`, { count: 0 });
-      days = last.day === day(-1) ? last.count + 1 : 1;
-      store(`${name}-days`, { day: day(), count: days });
+      days = last.day === day(-1, new Date(`${date}T12:00`).getTime()) ? last.count + 1 : 1;
+      store(`${name}-days`, { day: date, count: days });
     }
     const parts = [[base, 'for winning'], [got < 0 ? 0 : MEDAL_COINS[got], got < 0 ? '' : `for ${MEDALS[got].toLowerCase()}`],
       [Math.min(run - 1, 5), 'for your streak'], [old && record ? 3 : 0, 'for a new best']].filter(p => p[0]);
@@ -475,7 +481,7 @@ const Puzzle = (() => {
     return { old, record, medal: got < 0 ? '' : MEDALS[got], total, run, days,
       line: `+${total} coins: ${parts.map(p => p.join(' ')).join(', ')}.` };
   }
-  const bestFor = (name, mode) => load(`${name}-best`, {})[mode === 'Daily' ? `Daily ${day()}` : mode];
+  const bestFor = (name, mode, date = day()) => load(`${name}-best`, {})[mode === 'Daily' ? `Daily ${date}` : mode];
   async function share(text) {
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ text });
