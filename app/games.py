@@ -1,18 +1,41 @@
 """The games shown on /games.
 
-To add one: put its files in static/games/<slug>/ (index.html, icon.svg, and optionally
+To add one: put its files in static/games/<slug>/ (index.html, an icon, and optionally
 manifest.webmanifest with its icons, so phones can install it), then add an entry here.
+"tall" gives a game that is played upright a taller frame on phones. The puzzle games share
+static/games/shared/ (music, coins, shop, daily challenge).
 The first game in the list is shown first.
 """
 
 GAMES = [
     {
         "slug": "pull-up-jumper",
+        "icon": "icon.svg",
         "title": "Pull-Up Jumper",
         "tagline": "Pull back, let go, score",
         "description": "A basketball game with a moving hoop, a loud crowd and plenty to unlock.",
         "help": "Drag back, then let go to shoot. Three misses end the run, and a swish wins "
                 "a ball back. Baskets earn coins for new balls, courts, trails and soundtracks.",
+    },
+    {
+        "slug": "mini-sudoku",
+        "icon": "icon.webp",
+        "tall": True,
+        "title": "Mini Sudoku",
+        "tagline": "Quick 6x6 puzzles, no guessing",
+        "description": "Small sudokus with lofi music, medals to beat and a new daily puzzle.",
+        "help": "Fill every row, column and 2x3 block with the numbers 1 to 6. Every puzzle can be "
+                "solved without guessing. Wins earn coins for new boards, numbers, tunes and hints.",
+    },
+    {
+        "slug": "mahjongg-solitaire",
+        "icon": "icon.webp",
+        "tall": True,
+        "title": "Mahjongg Solitaire",
+        "tagline": "Match the tiles, clear the board",
+        "description": "A calm matching game with lofi music, tile skins and a new daily board.",
+        "help": "Match two tiles that are open on the left or right. Every board can be cleared. "
+                "Wins earn coins for new tiles, symbols, tables, tunes and hints.",
     },
 ]
 

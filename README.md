@@ -29,6 +29,7 @@ app/
   static/css       style.css (public), admin.css
   static/js        site.js (mobile nav toggle only)
   static/games     one folder per browser game, picked on /games (css/games.css, js/games.js)
+                   shared/ holds what the two puzzle games have in common (music, coins, shop, daily)
   static/icons     favicon.ico, 16/32 px PNGs, apple-touch-icon (the "VL" mark)
 wsgi.py            entry point
 Dockerfile, docker-compose.yml, .env.example

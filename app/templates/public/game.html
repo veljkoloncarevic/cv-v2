@@ -4,7 +4,7 @@
 {% block description %}{{ game.tagline }}. {{ game.description }}{% endblock %}
 
 {% set play_url = url_for('public.play_game', slug=game.slug) %}
-{% set icon_url = url_for('static', filename='games/' ~ game.slug ~ '/icon.svg') %}
+{% set icon_url = url_for('static', filename='games/' ~ game.slug ~ '/' ~ game.icon) %}
 
 {% block head_extra %}
 <link rel="canonical" href="{{ canonical }}">
@@ -17,7 +17,7 @@
 <link rel="manifest" href="{{ play_url }}manifest.webmanifest">
 {% endif %}
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/games.css', v=2) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/games.css', v=3) }}">
 <script src="{{ url_for('static', filename='js/games.js') }}" defer></script>
 {% endblock %}
 
@@ -41,8 +41,8 @@
       <button class="game__full" type="button" hidden>Play full screen</button>
     </div>
   </div>
-  <iframe class="game__frame" src="{{ play_url }}" title="{{ game.title }}"
-          allow="autoplay; fullscreen"></iframe>
+  <iframe class="game__frame{% if game.tall %} game__frame--tall{% endif %}" src="{{ play_url }}" title="{{ game.title }}"
+          allow="autoplay; fullscreen; web-share; clipboard-write"></iframe>
   <p class="game__help">{{ game.help }}</p>
 </main>
 

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Sudoku</title>
+<meta name="theme-color" content="#3f7d20">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="/static/games/shared/puzzle.css?v=1">
+<style>
+  :root {
+    --chrome: 290px;
+    --page: linear-gradient(#e4f5d3, #b9e095); --text: #1d2b14; --panel: #ffffffb8; --hover: #ffffff; --sheet: #ffffff;
+    --accent: #6a4ab6; --on-accent: #ffffff; --focus: #6a4ab6; --cover: #e4f5d3;
+    --frame: #3f7d20; --tile: #ffffff; --given: #edf2e6; --edge: #c9d4bd;
+    --near: #e3f0fb; --same: #ffe9a8; --chosen: #a9d3ff; --bad: #ffc9cd; --done: #bdebb4;
+    --d1: #d02a20; --d2: #23801a; --d3: #7a2fcf; --d4: #b85200; --d5: #1560cf; --d6: #ad1784;
+  }
+  :root[data-theme="dark"] {
+    --page: linear-gradient(#182414, #0e160c); --text: #e9f3e1; --panel: #ffffff17; --hover: #ffffff2b; --sheet: #22301c;
+    --accent: #a68cf0; --on-accent: #180f33; --focus: #cbb9ff; --cover: #1a2616;
+    --frame: #0a1007; --tile: #33422b; --given: #26331f; --edge: #131b0f;
+    --near: #2c4152; --same: #5e5222; --chosen: #2f6397; --bad: #7a2b31; --done: #2f6b2a;
+    --d1: #ff9d94; --d2: #93e388; --d3: #cfaaff; --d4: #ffbe7a; --d5: #97c6ff; --d6: #ff9fdd;
+  }
+  /* Boards from the shop. Dark mode keeps its own squares and only takes the frame and a darkened picture. */
+  :root[data-board="ocean"] { --page: linear-gradient(#d9f1fb, #9bd3ec); --frame: #17618a; --given: #e4eff4; --edge: #b9ced9; --cover: #d9f1fb; }
+  :root[data-board="berry"] { --page: linear-gradient(#fbe3f0, #eebbd8); --frame: #96305f; --given: #f6e9f0; --edge: #dcc2d0; --cover: #fbe3f0; }
+  :root[data-board="garden"] { --page: url(/static/games/mini-sudoku/art/garden.webp) center / cover; --frame: #8c4a5e; --given: #f4ece8; --edge: #d8c6bf; --cover: #f7e9e6; }
+  :root[data-board="beach"] { --page: url(/static/games/mini-sudoku/art/beach.webp) center / cover; --frame: #1d6f74; --given: #e8f1ee; --edge: #c0d3cd; --cover: #e2f3f1; }
+  :root[data-board="sunset"] { --page: url(/static/games/mini-sudoku/art/sunset.webp) center / cover; --frame: #6a4470; --given: #f5e9ee; --edge: #d6c1cc; --cover: #f8e6e4; }
+  :root[data-theme="dark"][data-board] { --given: #26331f; --edge: #131b0f; --cover: #1a2616; }
+  :root[data-theme="dark"][data-board="ocean"] { --page: linear-gradient(#0f2430, #091720); --tile: #2a3f4b; --given: #1d2e38; --edge: #0c161c; --cover: #10222d; --frame: #050f15; }
+  :root[data-theme="dark"][data-board="berry"] { --page: linear-gradient(#2f1424, #1a0a14); --tile: #4a2f3d; --given: #38222e; --edge: #1c0f16; --cover: #2a1320; --frame: #10050b; }
+  :root[data-theme="dark"][data-board="garden"] { --page: linear-gradient(#0d120bc4, #0d120bc4), url(/static/games/mini-sudoku/art/garden.webp) center / cover; --frame: #0a1007; }
+  :root[data-theme="dark"][data-board="beach"] { --page: linear-gradient(#08161bc4, #08161bc4), url(/static/games/mini-sudoku/art/beach.webp) center / cover; --frame: #0a1007; }
+  :root[data-theme="dark"][data-board="sunset"] { --page: linear-gradient(#150d18c4, #150d18c4), url(/static/games/mini-sudoku/art/sunset.webp) center / cover; --frame: #0a1007; }
+  /* Number styles from the shop. */
+  :root:is([data-numbers="ink"], [data-numbers="roman"]) { --d1: #26352b; --d2: #26352b; --d3: #26352b; --d4: #26352b; --d5: #26352b; --d6: #26352b; }
+  :root[data-theme="dark"]:is([data-numbers="ink"], [data-numbers="roman"]) { --d1: #f2f7ec; --d2: #f2f7ec; --d3: #f2f7ec; --d4: #f2f7ec; --d5: #f2f7ec; --d6: #f2f7ec; }
+  :root[data-numbers="roman"] :is(.cell, .key) { font-family: Georgia, "Noto Serif", serif; }
+  :root[data-numbers="roman"] .notes { font-size: calc(var(--board) * .028); }
+  .board { display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); gap: 3px;
+    width: 100%; height: 100%; padding: 6px; border-radius: 14px; background: var(--frame); }
+  .cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 7px;
+    background: var(--tile); box-shadow: inset 0 -4px 0 var(--edge); font-size: calc(var(--board) * .085); font-weight: 700; line-height: 1;
+    transition: background .15s; }
+  .cell:nth-child(6n + 3) { margin-right: 5px; }                          /* gaps between the 2x3 blocks */
+  .cell:nth-child(n + 7):nth-child(-n + 12), .cell:nth-child(n + 19):nth-child(-n + 24) { margin-bottom: 5px; }
+  .cell.given { background: var(--given); }
+  .cell.near { background: var(--near); }
+  .cell.same { background: var(--same); }
+  .cell.done { background: var(--done); }
+  .cell.bad { background: var(--bad); }
+  .cell.chosen { background: var(--chosen); outline: 3px solid var(--accent); outline-offset: -3px; }
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); width: 90%; height: 76%; margin-bottom: 4px; place-items: center;
+    font-size: calc(var(--board) * .034); }
+  .keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .key { position: relative; min-height: 54px; padding: 0 0 10px; border: 0; border-radius: 12px; background: var(--tile);
+    box-shadow: inset 0 -4px 0 var(--edge); font-size: 25px; font-weight: 700; line-height: 1; }
+  .key small { position: absolute; left: 0; right: 0; bottom: 7px; color: var(--text); font-size: 11px; opacity: .75; }
+  .key:active { transform: translateY(2px); }
+  .key.used { opacity: .35; }
+  @media (min-aspect-ratio: 11/10) { .keys { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="bar"><h1>Mini Sudoku</h1><div id="tools" style="display:flex"></div></header>
+  <section class="info">
+    <div class="modes" id="modes" role="group" aria-label="Difficulty"></div>
+  </section>
+  <section class="stats">
+    <button class="purse" id="shop" type="button"></button>
+    <span>Streak<br><span id="streak"></span></span><span>Best<br><span id="best"></span></span><span><span id="goalname"></span><br><span id="goal"></span></span>
+    <button class="clock" id="clock" type="button"></button>
+  </section>
+  <div class="board-wrap">
+    <div class="board" id="board" role="group" aria-label="Sudoku board, 6 by 6"></div>
+    <button class="cover" id="cover" type="button" hidden>Paused. Tap to continue</button>
+  </div>
+  <section class="controls">
+    <div class="actions">
+      <button class="action" id="undo" type="button"></button>
+      <button class="action" id="erase" type="button"></button>
+      <button class="action" id="notes" type="button"></button>
+      <button class="action" id="hint" type="button"></button>
+      <button class="action" id="fresh" type="button"></button>
+    </div>
+    <div class="keys" id="keys" role="group" aria-label="Numbers"></div>
+  </section>
+</main>
+<script src="/static/games/shared/puzzle.js?v=1"></script>
+<script>
+// ---------- Rules and puzzle maker ----------
+const SIZE = 6, ALL = [...Array(36).keys()], DIGITS = [1, 2, 3, 4, 5, 6];
+const NAME = 'sudoku';
+const MODES = {              // empty squares, coins for winning, and gold, silver and bronze times in seconds
+  Easy: { empty: 18, coins: 5, targets: [60, 100, 180] },
+  Medium: { empty: 22, coins: 8, targets: [90, 150, 300] },
+  Hard: { empty: 26, coins: 12, targets: [150, 240, 420] },
+  Daily: { empty: 26, coins: 20, targets: [150, 240, 420] },   // the same puzzle for everyone that day
+};
+const HINT_COST = 30;        // seconds added per hint
+const NUMBERS = {
+  rainbow: '123456', ink: '123456',
+  roman: ['I', 'II', 'III', 'IV', 'V', 'VI'],
+  fruit: ['🍓', '🍌', '🍇', '🍊', '🥝', '🥥'],
+};
+const swatch = css => `<span class="swatch" style="background:${css}"></span>`, art = name => swatch(`url(/static/games/mini-sudoku/art/${name}.webp) center / cover`);
+const SHELVES = [
+  { key: 'board', title: 'Boards', items: [
+    { id: 'meadow', name: 'Meadow', price: 0, look: swatch('linear-gradient(#e4f5d3, #b9e095)') },
+    { id: 'ocean', name: 'Ocean', price: 30, look: swatch('linear-gradient(#d9f1fb, #9bd3ec)') },
+    { id: 'berry', name: 'Berry', price: 30, look: swatch('linear-gradient(#fbe3f0, #eebbd8)') },
+    { id: 'garden', name: 'Blossom', price: 80, look: art('garden') },
+    { id: 'beach', name: 'Beach', price: 100, look: art('beach') },
+    { id: 'sunset', name: 'Sunset', price: 120, look: art('sunset') }] },
+  { key: 'numbers', title: 'Numbers', items: [
+    { id: 'rainbow', name: 'Rainbow', price: 0, look: '<span style="display:block"><b style="color:var(--d1)">1</b><b style="color:var(--d2)">2</b><b style="color:var(--d5)">3</b></span>' },
+    { id: 'ink', name: 'Ink', price: 20, look: '123' },
+    { id: 'roman', name: 'Roman', price: 50, look: '<span style="font-family:Georgia,serif">IV</span>' },
+    { id: 'fruit', name: 'Fruit', price: 90, look: '🍓' }] },
+];
+Puzzle.applyLooks(SHELVES);
+const rowOf = i => Math.floor(i / SIZE), colOf = i => i % SIZE;
+const blockOf = i => Math.floor(rowOf(i) / 2) * 2 + Math.floor(colOf(i) / 3);  // 2 rows x 3 columns
+const UNITS = [rowOf, colOf, blockOf].flatMap(of => DIGITS.map(d => ALL.filter(i => of(i) === d - 1)));
+const PEERS = ALL.map(i => ALL.filter(j => j !== i && (rowOf(i) === rowOf(j) || colOf(i) === colOf(j) || blockOf(i) === blockOf(j))));
+const options = (cells, i) => DIGITS.filter(d => !PEERS[i].some(j => cells[j] === d));
+
+function fullBoard() {
+  const cells = Array(36).fill(0);
+  (function fill(i) {
+    if (i === 36) return true;
+    for (const d of Puzzle.shuffle(options(cells, i))) {
+      cells[i] = d;
+      if (fill(i + 1)) return true;
+    }
+    cells[i] = 0;
+    return false;
+  })(0);
+  return cells;
+}
+// One step that pure logic allows: a cell with one possible number, or a number with one possible cell.
+function nextStep(cells) {
+  for (const i of ALL) {
+    if (!cells[i]) {
+      const o = options(cells, i);
+      if (o.length === 1) return [i, o[0]];
+    }
+  }
+  for (const unit of UNITS) {
+    for (const d of DIGITS) {
+      if (unit.some(i => cells[i] === d)) continue;
+      const spots = unit.filter(i => !cells[i] && options(cells, i).includes(d));
+      if (spots.length === 1) return [spots[0], d];
+    }
+  }
+  return null;
+}
+function solvableByLogic(puzzle) {
+  const cells = [...puzzle];
+  for (let step; (step = nextStep(cells));) cells[step[0]] = step[1];
+  return cells.every(Boolean);
+}
+// Every puzzle can be solved step by step without guessing, which also means it has exactly one solution.
+function makePuzzle(level) {
+  let closest = null;
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const solution = fullBoard(), given = [...solution];
+    let empty = 0;
+    for (const i of Puzzle.shuffle(ALL)) {
+      given[i] = 0;
+      if (solvableByLogic(given)) empty++;
+      else given[i] = solution[i];
+      if (empty === MODES[level].empty) return { solution, given };
+    }
+    if (!closest || empty > closest.empty) closest = { solution, given, empty };
+  }
+  return closest;
+}
+
+// ---------- State ----------
+const $ = id => document.getElementById(id);
+let game, chosen = -1, noteMode = false, history = [], flashing = new Set();
+const clock = Puzzle.clock(showClock);
+
+function newGame(mode) {
+  const today = Puzzle.day(), make = () => makePuzzle(mode);
+  const { solution, given } = mode === 'Daily' ? Puzzle.seeded(`sudoku ${today}`, make) : make();
+  game = { mode, day: today, solution, given, cells: [...given], notes: Array(36).fill(0), won: false, hints: 0 };
+  chosen = -1;
+  history = [];
+  flashing.clear();
+  clock.reset();
+  save();
+  draw();
+}
+function save() {
+  Puzzle.store(`sudoku-game-${game.mode}`, { ...game, ms: clock.ms });
+}
+function restore(mode) {
+  const old = Puzzle.load(`sudoku-game-${mode}`, null);
+  const okList = a => Array.isArray(a) && a.length === 36;
+  if (!old || old.mode !== mode || (mode === 'Daily' ? old.day !== Puzzle.day() : old.won) || ![old.solution, old.given, old.cells, old.notes].every(okList)) return false;
+  const { ms, ...rest } = old;
+  game = rest;
+  chosen = -1;
+  history = [];
+  flashing.clear();
+  clock.reset(+ms || 0);
+  draw();
+  return true;
+}
+const started = () => !game.won && game.cells.some((d, i) => d !== game.given[i]);
+function openGame(mode) {          // each mode keeps its own unfinished game
+  if (game) save();
+  if (!restore(mode)) newGame(mode);
+  Puzzle.store(`${NAME}-mode`, mode);
+}
+async function askNew() {
+  if (game.mode === 'Daily') return Puzzle.toast(game.won ? 'A new daily arrives tomorrow' : 'There is one daily challenge a day');
+  if (started()) {
+    const streak = Puzzle.streak(NAME);
+    const answer = await Puzzle.ask({ title: 'Start a new puzzle?', text: [streak ? `Giving up this one ends your streak of ${streak}.` : 'Your current one will be lost.'],
+      buttons: [['Start new', true], ['Keep playing', false]] });
+    if (!answer) return;
+    Puzzle.endStreak(NAME);
+  }
+  newGame(game.mode);
+}
+
+// ---------- Playing ----------
+function remember() {
+  history.push({ cells: [...game.cells], notes: [...game.notes] });
+  if (history.length > 200) history.shift();
+}
+const canEdit = i => i >= 0 && !game.given[i] && !game.won && !clock.paused;
+function choose(i) {
+  if (clock.paused) return;
+  chosen = i;
+  if (!game.won) clock.start();
+  Puzzle.sound('tap');
+  draw();
+}
+const fullUnits = () => UNITS.map(u => new Set(u.map(i => game.cells[i])).size === 6 && u.every(i => game.cells[i]));
+function setCell(i, d) {
+  const before = fullUnits();
+  game.cells[i] = d;
+  game.notes[i] = 0;
+  if (d) for (const j of PEERS[i]) game.notes[j] &= ~(1 << d);   // tidy up notes this number rules out
+  const finished = UNITS.filter((u, k) => !before[k] && fullUnits()[k]).flat();
+  if (finished.length) {
+    finished.forEach(j => flashing.add(j));
+    setTimeout(() => { finished.forEach(j => flashing.delete(j)); draw(); }, 900);
+  }
+  return finished.length > 0;
+}
+function enter(d) {
+  if (!canEdit(chosen)) {
+    if (chosen < 0 && !game.won) Puzzle.toast('Tap an empty square first');
+    return;
+  }
+  clock.start();
+  remember();
+  if (noteMode && d) {
+    if (game.cells[chosen]) game.cells[chosen] = 0;
+    game.notes[chosen] ^= 1 << d;
+    Puzzle.sound('tap');
+  } else {
+    const value = game.cells[chosen] === d ? 0 : d;              // the same number again clears it
+    const finished = setCell(chosen, value);
+    const clash = value && PEERS[chosen].some(j => game.cells[j] === value);
+    Puzzle.sound(!value ? 'erase' : clash ? 'wrong' : finished ? 'line' : 'place');
+    if (clash) Puzzle.buzz(40);
+  }
+  after();
+}
+function undo() {
+  if (!history.length || game.won || clock.paused) return;
+  Object.assign(game, history.pop());
+  Puzzle.sound('erase');
+  after();
+}
+function hint() {            // fixes a mistake first, then fills the chosen square or the next logical one
+  if (game.won || clock.paused) return;
+  const wrong = ALL.find(i => game.cells[i] && game.cells[i] !== game.solution[i]);
+  const step = nextStep(game.cells);
+  const i = wrong ?? (chosen >= 0 && !game.cells[chosen] ? chosen : step ? step[0] : ALL.find(k => !game.cells[k]));
+  if (i === undefined) return;
+  if (!Puzzle.spendHint()) {
+    Puzzle.toast('No hints left. Get more in the shop');
+    return Puzzle.shop(SHELVES);
+  }
+  clock.start();
+  clock.add(HINT_COST * 1000);
+  remember();
+  game.hints++;
+  chosen = i;
+  Puzzle.sound(setCell(i, game.solution[i]) ? 'line' : 'place');
+  Puzzle.toast(wrong !== undefined ? `Fixed a mistake. +${HINT_COST} seconds` : `Hint used. +${HINT_COST} seconds`);
+  after();
+}
+function after() {
+  const won = game.cells.every((d, i) => d === game.solution[i]);
+  if (won) win();
+  save();
+  draw();
+}
+async function win() {
+  const { mode, hints } = game;
+  game.won = true;
+  clock.stop();
+  chosen = -1;
+  const ms = clock.ms, result = Puzzle.reward(NAME, mode, ms, MODES[mode].targets, MODES[mode].coins);
+  Puzzle.sound('win');
+  Puzzle.buzz([40, 60, 40]);
+  Puzzle.confetti();
+  await new Promise(r => setTimeout(r, 900));
+  const daily = mode === 'Daily';
+  const answer = await Puzzle.ask({
+    title: result.medal ? `${result.medal} medal!` : 'Solved!',
+    text: [`You solved ${mode === 'Daily' ? "today's puzzle" : `the ${mode.toLowerCase()} puzzle`} in ${Puzzle.time(ms)}.`, result.line,
+      ...(result.old ? [result.record ? `New best! It was ${Puzzle.time(result.old)}.` : `Your best is ${Puzzle.time(result.old)}.`] : []),
+      `Win streak: ${result.run}.${daily ? ` Days in a row: ${result.days}.` : ''}`,
+      ...(hints ? [`Hints used: ${hints}, ${HINT_COST} seconds each.`] : [])],
+    buttons: daily ? [['Share result', 'share'], ['Close', null]] : [['Next puzzle', 'next'], ['Look at the board', null]],
+  });
+  if (answer === 'share') Puzzle.share(`Mini Sudoku daily ${Puzzle.day()}: ${Puzzle.time(ms)}${result.medal ? `, ${result.medal.toLowerCase()} medal` : ''}. Can you beat it? ${location.origin}/games/mini-sudoku/`);
+  if (answer === 'next' && game.won) newGame(mode);
+}
+
+// ---------- Screen ----------
+const cellButtons = ALL.map(i => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.onclick = () => choose(i);
+  $('board').append(b);
+  return b;
+});
+const keyButtons = DIGITS.map(d => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.onclick = () => enter(d);
+  $('keys').append(b);
+  return b;
+});
+const modeButtons = Object.keys(MODES).map(mode => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = mode;
+  b.onclick = () => { if (mode !== game.mode) { Puzzle.sound('tap'); openGame(mode); } };
+  $('modes').append(b);
+  return b;
+});
+const action = (id, image, label, onClick) => {
+  $(id).innerHTML = `${Puzzle.icon(image)}<span>${label}</span>`;
+  $(id).onclick = onClick;
+};
+action('undo', 'undo', 'Undo', undo);
+action('erase', 'erase', 'Erase', () => { if (canEdit(chosen) && (game.cells[chosen] || game.notes[chosen])) { remember(); setCell(chosen, 0); Puzzle.sound('erase'); after(); } });
+action('notes', 'notes', 'Notes', () => { noteMode = !noteMode; Puzzle.sound('tap'); draw(); });
+action('hint', 'hint', 'Hint', hint);
+action('fresh', 'fresh', 'New', askNew);
+$('shop').onclick = () => Puzzle.shop(SHELVES);
+addEventListener('puzzle-shop', () => draw());
+$('clock').onclick = $('cover').onclick = () => { if (clock.running) { clock.pause(!clock.paused); draw(); } };
+
+function showClock() {
+  if (!game) return;
+  $('clock').innerHTML = `${Puzzle.icon(clock.paused ? 'play' : 'pause')}${Puzzle.time(clock.ms)}`;
+  $('clock').setAttribute('aria-label', `${clock.paused ? 'Continue' : 'Pause'}, time ${Puzzle.time(clock.ms)}`);
+}
+function draw() {
+  const face = NUMBERS[document.documentElement.dataset.numbers];
+  const { cells, given, notes } = game, value = chosen >= 0 ? cells[chosen] : 0;
+  cellButtons.forEach((b, i) => {
+    const d = cells[i], clash = d && PEERS[i].some(j => cells[j] === d);
+    b.className = 'cell' + (given[i] ? ' given' : '') + (chosen >= 0 && PEERS[chosen].includes(i) ? ' near' : '') +
+      (value && d === value ? ' same' : '') + (flashing.has(i) ? ' done' : '') + (clash ? ' bad' : '') + (i === chosen ? ' chosen' : '');
+    b.style.color = d ? `var(--d${d})` : '';
+    b.innerHTML = d ? face[d - 1] : notes[i] ? `<span class="notes">${DIGITS.map(n =>
+      `<span style="color:var(--d${n})">${notes[i] & 1 << n ? face[n - 1] : ''}</span>`).join('')}</span>` : '';
+    b.setAttribute('aria-label', `Row ${rowOf(i) + 1}, column ${colOf(i) + 1}, ${d || 'empty'}${given[i] ? ', given' : ''}${clash ? ', clashes' : ''}`);
+  });
+  keyButtons.forEach((b, k) => {
+    const left = 6 - cells.filter(d => d === k + 1).length;
+    b.className = 'key' + (left <= 0 ? ' used' : '');
+    b.style.color = `var(--d${k + 1})`;
+    b.innerHTML = `${face[k]}<small>${left > 0 ? left + ' left' : 'done'}</small>`;
+    b.setAttribute('aria-label', `${k + 1}, ${left > 0 ? left + ' left' : 'done'}`);
+  });
+  modeButtons.forEach(b => b.setAttribute('aria-pressed', b.textContent === game.mode));
+  $('notes').setAttribute('aria-pressed', noteMode);
+  $('undo').disabled = !history.length || game.won;
+  $('erase').disabled = !canEdit(chosen) || !(cells[chosen] || notes[chosen]);
+  $('hint').disabled = game.won;
+  $('shop').innerHTML = `Shop<br><i class="coin"></i>${Puzzle.coins()}`;
+  $('shop').setAttribute('aria-label', `Shop, ${Puzzle.coins()} coins`);
+  $('streak').textContent = Puzzle.streak(NAME);
+  const best = Puzzle.bestFor(NAME, game.mode);
+  $('best').textContent = Puzzle.time(best);
+  [$('goalname').textContent, $('goal').textContent] = Puzzle.goal(best, MODES[game.mode].targets);
+  $('hint').lastChild.textContent = `Hint ${Puzzle.hints()}`;
+  $('cover').hidden = !clock.paused;
+  showClock();
+}
+addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
+  const move = { ArrowUp: -6, ArrowDown: 6, ArrowLeft: -1, ArrowRight: 1 }[e.key], key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && key === 'z') undo();
+  else if (e.ctrlKey || e.metaKey || e.altKey) return;
+  else if (move) {
+    const to = chosen < 0 ? 0 : chosen + move;
+    if (to >= 0 && to < 36 && (Math.abs(move) === 6 || chosen < 0 || rowOf(to) === rowOf(chosen))) { choose(to); cellButtons[to].focus(); }
+  } else if (e.key >= '1' && e.key <= '6') enter(+e.key);
+  else if (['Backspace', 'Delete', '0'].includes(e.key)) $('erase').click();
+  else if (key === 'n') $('notes').click();
+  else if (key === 'h') hint();
+  else if (key === 'p') $('clock').click();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', save);
+Puzzle.toolbar($('tools'), { help: () => Puzzle.ask({ title: 'How to play', text: [
+  'Fill the grid so every row, every column and every 2x3 block has the numbers 1 to 6 once.',
+  'Tap a square, then a number. Tap the same number again to clear it. Numbers that clash turn red.',
+  'Use Notes to pencil in small numbers while you work something out.',
+  `Every puzzle can be solved without guessing. A hint adds ${HINT_COST} seconds to your time.`,
+  'Beat the medal times and keep a win streak going to earn more coins for the shop. The daily puzzle is the same for everyone, so compare times with friends.',
+  'On a keyboard: arrows, 1 to 6, Backspace, N for notes, H for a hint, P to pause.'], buttons: [['Got it', true]] }) });
+const lastMode = Puzzle.load('sudoku-mode', 'Medium');
+openGame(MODES[lastMode] ? lastMode : 'Medium');
+</script>
+</body>
+</html>

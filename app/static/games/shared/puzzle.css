@@ -1,0 +1,106 @@
+/* Shared by the puzzle games. Upright screens stack everything; wide screens put the
+   board on the left. Each game sets its own colours. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  overflow: hidden;
+  background: var(--page);
+  color: var(--text);
+  font: 600 16px/1.35 "Trebuchet MS", "Segoe UI", Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.app {
+  --board: min(100vw - 20px, 100dvh - var(--chrome), 620px);
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: var(--board);
+  gap: 8px;
+  height: 100dvh;
+}
+.bar { display: flex; align-items: center; gap: 2px; min-height: 42px; }
+.bar h1 { flex: 1; margin: 0; font-size: 20px; line-height: 1.1; white-space: nowrap; }
+.tool { display: grid; place-items: center; width: 38px; height: 42px; padding: 0; border: 0; border-radius: 10px; background: none; }
+.tool:hover { background: var(--hover); }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.info { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.modes { flex: 1; display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: var(--panel); }
+.modes button { flex: 1; min-height: 36px; padding: 0 6px; border: 0; border-radius: 9px; background: none; font-size: 14px; }
+.modes button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.stats { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.clock { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 10px; border: 0; border-radius: 12px;
+  background: var(--panel); font-size: 17px; font-variant-numeric: tabular-nums; }
+.clock svg { width: 16px; height: 16px; stroke-width: 3; }
+
+.board-wrap { position: relative; width: var(--board); height: var(--board); }
+.cover { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; border: 0; border-radius: 14px;
+  background: var(--cover); color: var(--text); font-size: 20px; }
+
+.controls { display: grid; gap: 8px; }
+.actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.action { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 4px; border: 0;
+  border-radius: 12px; background: var(--panel); font-size: 13px; white-space: nowrap; }
+.action svg { flex: none; width: 18px; height: 18px; }
+.action:hover:not(:disabled) { background: var(--hover); }
+.action[aria-pressed="true"], .action.wanted { background: var(--accent); color: var(--on-accent); }
+.action:disabled { opacity: .45; cursor: default; }
+
+.button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
+.button--quiet { background: var(--hover); color: var(--text); }
+.dialog { width: min(420px, 92vw); max-height: 92dvh; overflow-y: auto; padding: 22px; border: 0; border-radius: 18px;
+  background: var(--sheet); color: var(--text); box-shadow: 0 18px 60px #0006; }
+.dialog::backdrop { background: #0008; }
+.dialog h2 { margin: 0 0 8px; font-size: 24px; line-height: 1.2; }
+.dialog p { margin: 0 0 8px; font-weight: 400; }
+.dialog__buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.toast { position: fixed; left: 50%; top: 14px; z-index: 5; max-width: 92vw; padding: 10px 16px; border-radius: 12px; background: #1c2420;
+  color: #fff; font-size: 14px; opacity: 0; transform: translate(-50%, -12px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast--on { opacity: 1; transform: translate(-50%, 0); }
+.confetti { position: fixed; top: -14px; z-index: 6; width: 9px; height: 13px; pointer-events: none; animation: fall 2.5s ease-in forwards; }
+@keyframes fall { to { transform: translate(var(--drift), 108vh) rotate(720deg); } }
+
+.coin { display: inline-block; width: .85em; height: .85em; margin-right: .3em; border: 2px solid #b87900; border-radius: 50%; background: #ffd54a; vertical-align: -.08em; }
+.purse { min-height: 42px; padding: 0 12px; line-height: 1.2; border: 0; border-radius: 12px; background: var(--panel); }
+.purse:hover, .clock:hover { background: var(--hover); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.shop { width: min(560px, 94vw); padding: 0 18px 18px; }
+.shop__top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 14px; padding: 14px 0 10px; background: var(--sheet); }
+.shop__top h2 { margin: 0 auto 0 0; }
+.shop h3 { margin: 12px 0 6px; font-size: 15px; }
+.shop__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px; border: 2px solid transparent; border-radius: 12px;
+  background: var(--panel); font-size: 13px; line-height: 1.2; text-align: center; }
+.item:hover { background: var(--hover); }
+.item[aria-pressed="true"] { border-color: var(--accent); }
+.item small { margin-top: auto; font-size: 13px; }
+.item__look { display: grid; place-items: center; width: 100%; height: 44px; font-size: 24px; line-height: 1; }
+.item__look > * { display: grid; place-items: center; }
+.swatch { width: 74px; height: 44px; border-radius: 8px; background-position: center; background-size: cover; }
+
+/* Wide: board on the left, everything else beside it. */
+@media (min-aspect-ratio: 11/10) {
+  .app {
+    --board: min(100dvh - 20px, 58vw, 720px);
+    grid-template-columns: var(--board) minmax(250px, 340px);
+    grid-template-rows: 1fr auto auto auto auto 1fr;
+    column-gap: 20px;
+    padding: 0 10px;
+  }
+  .board-wrap { grid-row: 1 / -1; grid-column: 1; align-self: center; }
+  .bar { grid-row: 2; }
+  .info { grid-row: 3; }
+  .stats { grid-row: 4; }
+  .controls { grid-row: 5; }
+  .action { gap: 3px; padding: 0 2px; font-size: 12px; }
+  .action svg { width: 15px; height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

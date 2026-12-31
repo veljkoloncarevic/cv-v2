@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mahjongg Solitaire</title>
+<meta name="theme-color" content="#0d6b4a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="/static/games/shared/puzzle.css?v=1">
+<style>
+  :root {
+    --chrome: 224px;
+    --page: radial-gradient(circle at 50% 35%, #35b58a, #0d7350); --text: #ffffff; --panel: #00382a8c; --hover: #00382acc; --sheet: #0f5a41;
+    --accent: #ffd166; --on-accent: #3b2600; --focus: #ffffff; --cover: #0d7350;
+    --felt: #0a5238; --tile: #fff8e8; --edge: #b97a5e; --under: #e2cfae; --gap: #ffffff24; --chosen: #ffe08a;
+    --c0: #c4161c; --c1: #1553b7; --c2: #1b7a2b; --c3: #7a2fb8; --c4: #a34b00;
+  }
+  :root[data-theme="dark"] {
+    --page: radial-gradient(circle at 50% 35%, #14352b, #08150f); --panel: #ffffff17; --hover: #ffffff2b; --sheet: #16342a; --cover: #0c1f18;
+    --felt: #06110d; --tile: #d9cfba; --edge: #6e4a3a; --under: #a8987a; --gap: #ffffff1a; --chosen: #f3cf6b;
+  }
+  /* Tables from the shop */
+  :root:not([data-table="green"]) { --panel: #0000008c; --hover: #000000b8; }
+  .bar, .stats { text-shadow: 0 1px 4px #000000b0; }
+  :root[data-table="blue"] { --page: radial-gradient(circle at 50% 35%, #3d86c6, #123f6e); --felt: #0c2f54; --sheet: #15446f; --cover: #123f6e; }
+  :root[data-table="wine"] { --page: radial-gradient(circle at 50% 35%, #a8455f, #581528); --felt: #400d1c; --sheet: #5e1a2e; --cover: #581528; }
+  :root[data-table="bamboo"] { --page: linear-gradient(#04140c66, #04140c66), url(/static/games/mahjongg-solitaire/art/bamboo.webp) center / cover; --felt: #0b2417d9; --sheet: #143324; --cover: #0f2a1c; }
+  :root[data-table="teahouse"] { --page: linear-gradient(#14080466, #14080466), url(/static/games/mahjongg-solitaire/art/teahouse.webp) center / cover; --felt: #241009d9; --sheet: #3a1d12; --cover: #2b140c; }
+  :root[data-table="tokyo"] { --page: linear-gradient(#06081a66, #06081a66), url(/static/games/mahjongg-solitaire/art/tokyo.webp) center / cover; --felt: #0c0f2bd9; --sheet: #1b1f47; --cover: #12163a; }
+  :root[data-theme="dark"] body { box-shadow: inset 0 0 0 100vmax #00000059; }
+  /* Tiles from the shop */
+  :root[data-tiles="jade"] { --tile: #d3f2df; --under: #8fcfa9; --edge: #2f7d57; }
+  :root[data-tiles="rose"] { --tile: #ffe3e8; --under: #eeb3bf; --edge: #a8475f; }
+  :root[data-tiles="midnight"] { --tile: #27304f; --under: #1a2140; --edge: #7f8fd8; --chosen: #56649f;
+    --c0: #ff9b94; --c1: #9cc7ff; --c2: #93e6a0; --c3: #d5b0ff; --c4: #ffc983; }
+  :root[data-tiles="gold"] { --tile: linear-gradient(135deg, #fff3b8, #f3c944 55%, #ffe58a); --under: #c7921a; --edge: #7a4f00; --chosen: #ffffff;
+    --c0: #8f0d12; --c1: #0d3c85; --c2: #0f5219; --c3: #561b88; --c4: #6b3000; }
+  .board { display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); gap: 5px;
+    width: 100%; height: 100%; padding: 10px; border-radius: 16px; background: var(--felt); }
+  .tile { min-width: 0; min-height: 0; margin: 0 0 5px; padding: 0; border: 0; border-radius: 9px; background: var(--tile);
+    box-shadow: 0 3px 0 var(--under), 0 6px 0 var(--edge); font-size: calc(var(--board) * .085); font-weight: 700; line-height: 1;
+    transition: transform .12s, filter .15s, background .12s; }
+  .tile.locked { filter: brightness(.72) saturate(.6); cursor: default; }
+  .tile.chosen { background: var(--chosen); transform: translateY(-4px); }
+  .tile.tip { animation: tip .5s 4 alternate; }
+  .tile.shake { animation: shake .25s; }
+  .tile.gone { visibility: visible; background: none; box-shadow: inset 0 0 0 2px var(--gap); pointer-events: none; }
+  .tile.leaving { animation: leave .28s forwards; pointer-events: none; }
+  @keyframes tip { to { background: var(--chosen); transform: translateY(-5px); } }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  @keyframes leave { to { transform: scale(.3) rotate(12deg); opacity: 0; } }
+  .wide { display: inline; }
+  @media (max-width: 460px) { .wide { display: none; } }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="bar"><h1>Mahjongg<span class="wide"> Solitaire</span></h1><div id="tools" style="display:flex"></div></header>
+  <section class="info">
+    <div class="modes" id="modes" role="group" aria-label="Game type"></div><span class="stats"><span id="left"></span></span>
+  </section>
+  <section class="stats">
+    <button class="purse" id="shop" type="button"></button>
+    <span>Streak<br><span id="streak"></span></span><span>Best<br><span id="best"></span></span><span><span id="goalname"></span><br><span id="goal"></span></span>
+    <button class="clock" id="clock" type="button"></button>
+  </section>
+  <div class="board-wrap">
+    <div class="board" id="board" role="group" aria-label="Tiles, 6 by 6"></div>
+    <button class="cover" id="cover" type="button" hidden>Paused. Tap to continue</button>
+  </div>
+  <section class="controls">
+    <div class="actions">
+      <button class="action" id="undo" type="button"></button>
+      <button class="action" id="hint" type="button"></button>
+      <button class="action" id="shuffle" type="button"></button>
+      <button class="action" id="fresh" type="button"></button>
+    </div>
+  </section>
+</main>
+<script src="/static/games/shared/puzzle.js?v=1"></script>
+<script>
+// ---------- Rules ----------
+const SIZE = 6, ALL = [...Array(36).keys()];
+const SYMBOLS = [...'ACDEFGHJKLMNPRTUVWXY23456789'];   // no look-alikes such as O and 0
+const NAME = 'mahjongg';
+const MODES = {              // how many of each symbol, coins for winning, and gold, silver and bronze times in seconds
+  Classic: { copies: 2, coins: 6, targets: [60, 90, 150] },
+  Tricky: { copies: 4, coins: 9, targets: [60, 90, 150] },
+  Daily: { copies: 4, coins: 20, targets: [60, 90, 150] },   // the same board for everyone that day
+};
+const HINT_COST = 10, SHUFFLE_COST = 15;               // seconds added
+
+// The game always works with SYMBOLS; a face set only changes how they look. One entry per symbol.
+const FACES = {
+  letters: SYMBOLS,
+  food: [...'🍎🍌🍇🍉🍓🍒🍍🥥🥝🍋🥑🌽🥕🍄🍔🍕🌮🍩🍪🎂🍦🍿🥨🧀🍣🥚🥜🍫'],
+  animals: [...'🐶🐱🐭🐰🦊🐻🐼🐸🐵🐔🐧🦆🦉🦄🐝🦋🐢🐍🐙🦀🐠🐳🐘🦒🐑🐞🐷🐨'],
+};
+const swatch = css => `<span class="swatch" style="background:${css}"></span>`, art = name => swatch(`url(/static/games/mahjongg-solitaire/art/${name}.webp) center / cover`);
+const tileLook = (tile, under, edge, color) => `<span style="width:34px;height:36px;border-radius:7px;background:${tile};color:${color};box-shadow:0 3px 0 ${under},0 5px 0 ${edge}">A</span>`;
+const SHELVES = [
+  { key: 'tiles', title: 'Tiles', items: [
+    { id: 'ivory', name: 'Ivory', price: 0, look: tileLook('#fff8e8', '#e2cfae', '#b97a5e', '#c4161c') },
+    { id: 'jade', name: 'Jade', price: 30, look: tileLook('#d3f2df', '#8fcfa9', '#2f7d57', '#1b7a2b') },
+    { id: 'rose', name: 'Rose', price: 50, look: tileLook('#ffe3e8', '#eeb3bf', '#a8475f', '#7a2fb8') },
+    { id: 'midnight', name: 'Midnight', price: 90, look: tileLook('#27304f', '#1a2140', '#7f8fd8', '#9cc7ff') },
+    { id: 'gold', name: 'Gold', price: 200, look: tileLook('linear-gradient(135deg, #fff3b8, #f3c944 55%, #ffe58a)', '#c7921a', '#7a4f00', '#8f0d12') }] },
+  { key: 'faces', title: 'Symbols', items: [
+    { id: 'letters', name: 'Letters', price: 0, look: 'A9' },
+    { id: 'food', name: 'Food', price: 60, look: '🍓' },
+    { id: 'animals', name: 'Animals', price: 90, look: '🦊' }] },
+  { key: 'table', title: 'Tables', items: [
+    { id: 'green', name: 'Green', price: 0, look: swatch('radial-gradient(#35b58a, #0d7350)') },
+    { id: 'blue', name: 'Blue', price: 30, look: swatch('radial-gradient(#3d86c6, #123f6e)') },
+    { id: 'wine', name: 'Wine', price: 30, look: swatch('radial-gradient(#a8455f, #581528)') },
+    { id: 'bamboo', name: 'Bamboo', price: 80, look: art('bamboo') },
+    { id: 'teahouse', name: 'Tea house', price: 100, look: art('teahouse') },
+    { id: 'tokyo', name: 'Rainy night', price: 120, look: art('tokyo') }] },
+];
+Puzzle.applyLooks(SHELVES);
+const face = symbol => symbol && FACES[document.documentElement.dataset.faces][SYMBOLS.indexOf(symbol)];
+
+// A tile is free if its left or right side is open.
+const isFree = (tiles, i) => !!tiles[i] && (i % SIZE === 0 || !tiles[i - 1] || i % SIZE === SIZE - 1 || !tiles[i + 1]);
+const freeTiles = tiles => ALL.filter(i => isFree(tiles, i));
+function findPair(tiles) {
+  const seen = {};
+  for (const i of Puzzle.shuffle(freeTiles(tiles))) {
+    if (tiles[i] in seen) return [seen[tiles[i]], i];
+    seen[tiles[i]] = i;
+  }
+  return null;
+}
+// Deals backwards: clears the board in a random legal order and gives each cleared pair a
+// matching symbol. So every deal, and every reshuffle, can be finished.
+function deal(places, pairs) {
+  const standing = Array(36).fill(''), tiles = Array(36).fill('');
+  places.forEach(i => { standing[i] = '?'; });
+  for (const symbol of Puzzle.shuffle(pairs)) {
+    for (const i of Puzzle.shuffle(freeTiles(standing)).slice(0, 2)) {
+      standing[i] = '';
+      tiles[i] = symbol;
+    }
+  }
+  return tiles;
+}
+function newTiles(mode) {
+  const copies = MODES[mode].copies / 2;                       // pairs of each symbol
+  const chosenSymbols = Puzzle.shuffle(SYMBOLS).slice(0, 18 / copies);
+  return deal(ALL, chosenSymbols.flatMap(s => Array(copies).fill(s)));
+}
+
+// ---------- State ----------
+const $ = id => document.getElementById(id);
+let game, chosen = -1, tip = [];
+const clock = Puzzle.clock(showClock);
+
+function newGame(mode) {
+  const today = Puzzle.day(), make = () => newTiles(mode);
+  game = { mode, day: today, tiles: mode === 'Daily' ? Puzzle.seeded(`mahjongg ${today}`, make) : make(), history: [], shuffles: 0, hints: 0, won: false };
+  chosen = -1;
+  tip = [];
+  clock.reset();
+  save();
+  draw();
+}
+function save() {
+  Puzzle.store(`mahjongg-game-${game.mode}`, { ...game, ms: clock.ms });
+}
+function restore(mode) {
+  const old = Puzzle.load(`mahjongg-game-${mode}`, null);
+  if (!old || old.mode !== mode || (mode === 'Daily' ? old.day !== Puzzle.day() : old.won) || !Array.isArray(old.tiles) || old.tiles.length !== 36 || !Array.isArray(old.history)) return false;
+  const { ms, ...rest } = old;
+  game = rest;
+  chosen = -1;
+  tip = [];
+  clock.reset(+ms || 0);
+  draw();
+  return true;
+}
+const started = () => !game.won && (game.history.length || game.shuffles);
+function openGame(mode) {          // each mode keeps its own unfinished game
+  if (game) save();
+  if (!restore(mode)) newGame(mode);
+  Puzzle.store(`${NAME}-mode`, mode);
+}
+async function askNew() {
+  if (game.mode === 'Daily') return Puzzle.toast(game.won ? 'A new daily arrives tomorrow' : 'There is one daily challenge a day');
+  if (started()) {
+    const streak = Puzzle.streak(NAME);
+    const answer = await Puzzle.ask({ title: 'Start a new game?', text: [streak ? `Giving up this one ends your streak of ${streak}.` : 'Your current one will be lost.'],
+      buttons: [['Start new', true], ['Keep playing', false]] });
+    if (!answer) return;
+    Puzzle.endStreak(NAME);
+  }
+  newGame(game.mode);
+}
+const stuck = () => !game.won && game.tiles.some(Boolean) && !findPair(game.tiles);
+
+// ---------- Playing ----------
+function animate(i, name) {
+  const b = tileButtons[i];
+  b.classList.remove(name);
+  void b.offsetWidth;        // restarts the animation
+  b.classList.add(name);
+}
+function press(i) {
+  if (!game.tiles[i] || game.won || clock.paused) return;
+  clock.start();
+  tip = [];
+  if (!isFree(game.tiles, i)) {
+    animate(i, 'shake');
+    Puzzle.sound('wrong');
+    Puzzle.toast('That tile is locked in on both sides');
+    return;
+  }
+  if (chosen === i) {
+    chosen = -1;
+    Puzzle.sound('tap');
+  } else if (chosen >= 0 && game.tiles[chosen] === game.tiles[i]) {
+    return remove(chosen, i);
+  } else {                   // no match: the new tile becomes the chosen one
+    chosen = i;
+    Puzzle.sound('tap');
+  }
+  draw();
+}
+function remove(a, b) {
+  const symbol = game.tiles[a];
+  game.history.push([a, b, symbol]);
+  game.tiles[a] = game.tiles[b] = '';
+  chosen = -1;
+  Puzzle.sound('match');
+  Puzzle.buzz(15);
+  if (game.tiles.every(t => !t)) win();
+  save();
+  draw();
+  for (const i of [a, b]) {  // let the pair pop off the board
+    tileButtons[i].textContent = face(symbol);
+    tileButtons[i].classList.replace('gone', 'leaving');
+    setTimeout(() => { if (!game.tiles[i]) draw(); }, 280);
+  }
+  if (stuck()) Puzzle.toast(game.history.length ? 'No matches left. Undo or reshuffle' : 'No matches left. Reshuffle');
+}
+function undo() {
+  if (!game.history.length || game.won || clock.paused) return;
+  const [a, b, symbol] = game.history.pop();
+  game.tiles[a] = game.tiles[b] = symbol;
+  chosen = -1;
+  tip = [];
+  Puzzle.sound('erase');
+  save();
+  draw();
+}
+function hint() {
+  if (game.won || clock.paused) return;
+  const pair = findPair(game.tiles);
+  if (!pair) return Puzzle.toast('No matches left. Undo or reshuffle');
+  if (!Puzzle.spendHint()) {
+    Puzzle.toast('No hints left. Get more in the shop');
+    return Puzzle.shop(SHELVES);
+  }
+  clock.start();
+  clock.add(HINT_COST * 1000);
+  game.hints++;
+  chosen = -1;
+  tip = pair;
+  Puzzle.sound('tap');
+  Puzzle.toast(`Hint used. +${HINT_COST} seconds`);
+  save();
+  draw();
+}
+function reshuffle() {
+  if (game.won || clock.paused) return;
+  clock.start();
+  clock.add(SHUFFLE_COST * 1000);
+  const places = ALL.filter(i => game.tiles[i]), sorted = places.map(i => game.tiles[i]).sort();
+  game.tiles = deal(places, sorted.filter((_, k) => k % 2 === 0));  // symbols always remain in pairs
+  game.history = [];
+  game.shuffles++;
+  chosen = -1;
+  tip = [];
+  Puzzle.sound('line');
+  Puzzle.toast(`Reshuffled. +${SHUFFLE_COST} seconds`);
+  save();
+  draw();
+}
+async function win() {
+  const { mode, hints, shuffles } = game;
+  game.won = true;
+  clock.stop();
+  const ms = clock.ms, result = Puzzle.reward(NAME, mode, ms, MODES[mode].targets, MODES[mode].coins);
+  Puzzle.sound('win');
+  Puzzle.buzz([40, 60, 40]);
+  Puzzle.confetti();
+  await new Promise(r => setTimeout(r, 900));
+  const daily = mode === 'Daily';
+  const answer = await Puzzle.ask({
+    title: result.medal ? `${result.medal} medal!` : 'Board cleared!',
+    text: [`You cleared ${mode === 'Daily' ? "today's board" : 'the board'} in ${Puzzle.time(ms)}.`, result.line,
+      ...(result.old ? [result.record ? `New best! It was ${Puzzle.time(result.old)}.` : `Your best is ${Puzzle.time(result.old)}.`] : []),
+      `Win streak: ${result.run}.${daily ? ` Days in a row: ${result.days}.` : ''}`,
+      ...(hints ? [`Hints: ${hints}, ${HINT_COST} seconds each.`] : []),
+      ...(shuffles ? [`Reshuffles: ${shuffles}, ${SHUFFLE_COST} seconds each.`] : [])],
+    buttons: daily ? [['Share result', 'share'], ['Close', null]] : [['Play again', 'next'], ['Close', null]],
+  });
+  if (answer === 'share') Puzzle.share(`Mahjongg Solitaire daily ${Puzzle.day()}: ${Puzzle.time(ms)}${result.medal ? `, ${result.medal.toLowerCase()} medal` : ''}. Can you beat it? ${location.origin}/games/mahjongg-solitaire/`);
+  if (answer === 'next' && game.won) newGame(mode);
+}
+
+// ---------- Screen ----------
+const tileButtons = ALL.map(i => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.onclick = () => press(i);
+  $('board').append(b);
+  return b;
+});
+const modeButtons = Object.keys(MODES).map(mode => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = mode;
+  b.onclick = () => { if (mode !== game.mode) { Puzzle.sound('tap'); openGame(mode); } };
+  $('modes').append(b);
+  return b;
+});
+const action = (id, image, label, onClick) => {
+  $(id).innerHTML = `${Puzzle.icon(image)}<span>${label}</span>`;
+  $(id).onclick = onClick;
+};
+action('undo', 'undo', 'Undo', undo);
+action('hint', 'hint', 'Hint', hint);
+action('shuffle', 'shuffle', 'Reshuffle', reshuffle);
+action('fresh', 'fresh', 'New', askNew);
+$('shop').onclick = () => Puzzle.shop(SHELVES);
+addEventListener('puzzle-shop', () => draw());
+$('clock').onclick = $('cover').onclick = () => { if (clock.running) { clock.pause(!clock.paused); draw(); } };
+
+function showClock() {
+  if (!game) return;
+  $('clock').innerHTML = `${Puzzle.icon(clock.paused ? 'play' : 'pause')}${Puzzle.time(clock.ms)}`;
+  $('clock').setAttribute('aria-label', `${clock.paused ? 'Continue' : 'Pause'}, time ${Puzzle.time(clock.ms)}`);
+}
+function draw() {
+  tileButtons.forEach((b, i) => {
+    const symbol = game.tiles[i], free = isFree(game.tiles, i);
+    b.className = 'tile' + (!symbol ? ' gone' : !free ? ' locked' : '') + (i === chosen ? ' chosen' : '') + (tip.includes(i) ? ' tip' : '');
+    b.textContent = face(symbol);
+    b.style.color = symbol ? `var(--c${SYMBOLS.indexOf(symbol) % 5})` : '';
+    b.disabled = !symbol;
+    b.setAttribute('aria-label', symbol ? `${face(symbol)}, row ${Math.floor(i / SIZE) + 1}, column ${i % SIZE + 1}${free ? '' : ', locked'}${i === chosen ? ', chosen' : ''}` : 'Empty');
+  });
+  modeButtons.forEach(b => b.setAttribute('aria-pressed', b.textContent === game.mode));
+  $('undo').disabled = !game.history.length || game.won;
+  $('hint').disabled = $('shuffle').disabled = game.won;
+  $('shuffle').classList.toggle('wanted', stuck());
+  $('left').textContent = `${game.tiles.filter(Boolean).length} left`;
+  $('shop').innerHTML = `Shop<br><i class="coin"></i>${Puzzle.coins()}`;
+  $('shop').setAttribute('aria-label', `Shop, ${Puzzle.coins()} coins`);
+  $('streak').textContent = Puzzle.streak(NAME);
+  const best = Puzzle.bestFor(NAME, game.mode);
+  $('best').textContent = Puzzle.time(best);
+  [$('goalname').textContent, $('goal').textContent] = Puzzle.goal(best, MODES[game.mode].targets);
+  $('hint').lastChild.textContent = `Hint ${Puzzle.hints()}`;
+  $('cover').hidden = !clock.paused;
+  showClock();
+}
+addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
+  const move = { ArrowUp: -6, ArrowDown: 6, ArrowLeft: -1, ArrowRight: 1 }[e.key], key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && key === 'z') undo();
+  else if (e.ctrlKey || e.metaKey || e.altKey) return;
+  else if (move) {           // to the next tile that is still there
+    let i = tileButtons.indexOf(document.activeElement);
+    if (i < 0) i = ALL.find(k => game.tiles[k]) - move;
+    for (let to = i + move; to >= 0 && to < 36 && (Math.abs(move) === 6 || Math.floor(to / 6) === Math.floor((to - move) / 6) || i < 0); to += move) {
+      if (game.tiles[to]) { tileButtons[to].focus(); break; }
+    }
+  } else if (key === 'h') hint();
+  else if (key === 'r') reshuffle();
+  else if (key === 'p') $('clock').click();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', save);
+Puzzle.toolbar($('tools'), { help: () => Puzzle.ask({ title: 'How to play', text: [
+  'Tap two tiles with the same symbol to remove them. Clear the whole board to win.',
+  'A tile is free if there is nothing next to it on the left or on the right. Darker tiles are locked.',
+  'Classic has two of each symbol. Tricky has four, so think about which pair to take: the wrong one can leave you stuck.',
+  `Every deal can be finished. A hint adds ${HINT_COST} seconds and a reshuffle adds ${SHUFFLE_COST}.`,
+  'Beat the medal times and keep a win streak going to earn more coins for the shop. The daily board is the same for everyone, so compare times with friends.',
+  'On a keyboard: arrows and Enter, H for a hint, R to reshuffle, P to pause.'], buttons: [['Got it', true]] }) });
+const lastMode = Puzzle.load('mahjongg-mode', 'Classic');
+openGame(MODES[lastMode] ? lastMode : 'Classic');
+</script>
+</body>
+</html>

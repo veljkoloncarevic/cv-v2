@@ -68,4 +68,5 @@
 /* Upright phones: a taller frame, so the game has room for its text and shop. */
 @media (max-width: 720px) and (orientation: portrait) {
   .game__frame { aspect-ratio: 4 / 5; }
+  .game__frame--tall { aspect-ratio: 4 / 7; }
 }
