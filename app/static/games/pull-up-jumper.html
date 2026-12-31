@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull-Up Jumper</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14202b; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  canvas { display: block; touch-action: none; user-select: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+  #stage { position: relative; font: bold 16px "Trebuchet MS", "Segoe UI", sans-serif; }
+  #music-button { left: 3%; }
+  #shop-button { right: 3%; }
+  #music-button, #shop-button { position: absolute; bottom: 2%; padding: 0.4em 0.9em; border: 0;
+    border-radius: 0.5em; background: #14202b; color: #ffffff; }
+  #shop-button.can-buy { background: #ffcf4a; color: #14202b; }
+  #shop { box-sizing: border-box; width: min(760px, 94vw); max-height: 92vh; overflow-y: auto; padding: 20px 24px 24px;
+    border: 0; border-radius: 14px; background: #1b2c3a; color: #ffffff;
+    font: bold 16px "Trebuchet MS", "Segoe UI", sans-serif; }
+  #shop::backdrop { background: #0d1a22cc; }
+  #shop header { position: sticky; top: -20px; z-index: 1; margin: -20px -24px 0; padding: 16px 24px 12px; background: #1b2c3a; display: flex; align-items: center; gap: 16px; }
+  #shop h2 { margin: 0; font-size: 28px; }
+  #shop h3 { margin: 18px 0 8px; font-size: 18px; color: #cfe6ec; }
+  #shop-coins { color: #ffcf4a; font-size: 20px; }
+  #shop-close { margin-left: auto; padding: 8px 18px; border: 0; border-radius: 8px; background: #ffcf4a; color: #14202b; }
+  .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
+  .item { padding: 8px; border: 3px solid transparent; border-radius: 10px; background: #28404f; }
+  .item:hover { background: #315063; }
+  .item canvas { width: 100%; border-radius: 6px; margin-bottom: 6px; }
+  .item span { display: block; }
+  .item .status { margin-top: 2px; font-size: 14px; color: #ffcf4a; }
+  .cell { display: grid; gap: 6px; align-content: start; }
+  .listen { padding: 6px; border: 0; border-radius: 8px; background: #14202b; font-size: 14px; }
+  .listen.playing { background: #ffcf4a; color: #14202b; }
+  .item.equipped { border-color: #ffcf4a; }
+  .item.locked .status { color: #b9cbd3; }
+  @media (max-width: 520px) {
+    #shop { padding: 14px 14px 18px; font-size: 14px; }
+    #shop header { top: -14px; margin: -14px -14px 0; padding: 12px 14px 10px; gap: 10px; }
+    #shop h2 { font-size: 22px; }
+    #shop-coins { font-size: 16px; white-space: nowrap; }
+    #shop-close { padding: 8px 12px; white-space: nowrap; }
+    .row { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+    .item { padding: 5px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" aria-label="Basketball game: drag the ball back and release to shoot"></canvas>
+  <button id="music-button" type="button" title="Press M to switch the music on or off"></button>
+  <button id="shop-button" type="button"></button>
+</div>
+<dialog id="shop" aria-labelledby="shop-title">
+  <header>
+    <h2 id="shop-title">Shop</h2>
+    <span id="shop-coins"></span>
+    <button id="shop-close" type="button">Back to game</button>
+  </header>
+  <div id="shop-items"></div>
+</dialog>
+<script>
+// ---------- Tuning: change these to change how the game feels ----------
+const GRAVITY = 1500;      // px/s^2
+const POWER = 6.5;         // launch speed per px of pull
+const MAX_PULL = 230;      // px
+const PREVIEW_TIME = 0.85; // seconds of flight shown while aiming (higher = easier)
+const MAX_BALLS = 3;       // misses allowed per run
+const LEVEL_EVERY = 4;     // baskets needed to level up
+const FIRE_AT = 3;         // baskets in a row to catch fire (double points)
+const BOUNCE = 0.62;       // energy kept off rim/board/floor
+
+// ---------- Coins and shop: add items or change prices here ----------
+const COINS = { basket: 1, swish: 1, fire: 1, levelUp: 5 };
+const SHOP = {
+  ball: { title: 'Balls', items: {
+    classic:  { name: 'Classic', price: 0, fill: '#ee7a2b', seam: '#4a2410' },
+    midnight: { name: 'Midnight', price: 15, fill: '#2b3566', seam: '#a9bcff' },
+    beach:    { name: 'Beach', price: 40, fill: '#ffffff', wedges: ['#e8413c', '#ffffff', '#2f86d6', '#ffffff', '#ffcf4a', '#ffffff'] },
+    melon:    { name: 'Watermelon', price: 70, fill: '#58b04a', stripes: '#1f6b32' },
+    gold:     { name: 'Solid gold', price: 200, fill: '#ffc928', seam: '#9a6400', shine: true },
+  } },
+  court: { title: 'Courts', items: {
+    arena:  { name: 'Big arena', price: 0, floor: '#d79a56', boards: '#c78946', pole: '#8794a6' },
+    gym:    { name: 'School gym', price: 0, floor: '#d9995b', boards: '#c4854a', pole: '#33434e' },
+    sunset: { name: 'Beach sunset', price: 50, floor: '#e0b277', boards: '#cd9c60', pole: '#4a2c4f' },
+    city:   { name: 'City night', price: 100, floor: '#4b525e', boards: '#434a55', pole: '#8c98a8' },
+    moon:   { name: 'The Moon', price: 180, floor: '#8d92a0', boards: '#7d8290', pole: '#c3c9d6' },
+  } },
+  trail: { title: 'Trails', items: {
+    none:    { name: 'No trail', price: 0, colors: [] },
+    smoke:   { name: 'Smoke', price: 20, colors: ['#e6edf0', '#b9c6cc'] },
+    ice:     { name: 'Ice', price: 45, colors: ['#8fe9ff', '#ffffff', '#4fb4ee'] },
+    rainbow: { name: 'Rainbow', price: 90, colors: ['#ff5a5a', '#ff9f43', '#ffe14d', '#5fd86b', '#4fb4ee', '#b07cff'] },
+  } },
+};
+
+// ---------- Soundtracks: each one is an item in the shop ----------
+const MUSIC_VOLUME = 0.5;  // 0 to 1
+// Patterns are one bar of 16 steps: x = hit, o = open hi-hat, r = quick roll.
+// chords: one per bar, as MIDI note numbers. bass: step -> semitones above the bass note.
+// lead: the notes the improvised melody picks from. Speed (bpm) rises a little each level.
+SHOP.music = { title: 'Soundtracks', items: {
+  chill: { name: 'Chill beat', price: 0, color: '#5cc4d6', bpm: 86, swing: 0.06,
+    kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.o.',
+    chords: [[33, 57, 60, 64, 67], [38, 57, 60, 64, 66], [29, 57, 60, 64, 65], [28, 55, 59, 62, 64]],
+    stabs: 'x.....x.........', chordWave: 'triangle', chordVolume: 0.14, chordBeats: 1.3,
+    bass: { 0: 0, 3: 0, 7: 12, 10: 0, 14: 7 }, bassWave: 'triangle', bassVolume: 0.5, bassBeats: 0.7,
+    lead: [69, 72, 74, 76, 79, 81], leadWave: 'sine', leadVolume: 0.16 },
+  arcade: { name: '8-bit arcade', price: 30, color: '#5fd86b', bpm: 126, swing: 0,
+    kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.',
+    chords: [[33, 57, 60, 64], [29, 57, 60, 65], [36, 55, 60, 64], [31, 55, 59, 62]],
+    arp: 0.05,
+    bass: { 0: 0, 2: 12, 4: 0, 6: 12, 8: 0, 10: 12, 12: 0, 14: 12 }, bassWave: 'square', bassVolume: 0.12, bassBeats: 0.3,
+    lead: [69, 72, 74, 76, 79, 81], leadWave: 'square', leadVolume: 0.07 },
+  organ: { name: 'Stadium organ', price: 60, color: '#ffcf4a', bpm: 96, swing: 0,
+    kick: 'x..x..x.....x...', snare: '....x.......x.x.', hat: '................',
+    chords: [[36, 60, 64, 67], [29, 60, 65, 69], [31, 59, 62, 67], [36, 60, 64, 67, 72]],
+    stabs: 'x...x...x..x..x.', chordWave: 'sine', chordVolume: 0.1, chordBeats: 0.6, organ: true,
+    bass: { 0: 0, 4: 7, 8: 12, 11: 7, 14: 0 }, bassWave: 'triangle', bassVolume: 0.4, bassBeats: 0.6,
+    lead: [72, 74, 76, 79, 81, 84], leadWave: 'triangle', leadVolume: 0.1 },
+  funk: { name: 'Funk', price: 90, color: '#ff9f43', bpm: 104, swing: 0.05,
+    kick: 'x.....x...x..x..', snare: '....x..x....x...', hat: 'x.x.x.o.x.x.x.o.',
+    chords: [[28, 55, 59, 62, 64], [33, 55, 57, 61, 64], [28, 55, 59, 62, 64], [35, 57, 59, 63, 66]],
+    stabs: '..x..x....x..x..', chordWave: 'sawtooth', chordVolume: 0.07, chordBeats: 0.2, chordCut: 2400,
+    bass: { 0: 0, 3: 0, 4: 12, 6: 10, 8: 0, 11: 7, 12: 12, 14: 10 }, bassWave: 'sawtooth', bassVolume: 0.4, bassBeats: 0.35, bassCut: 900,
+    lead: [64, 67, 69, 71, 74, 76], leadWave: 'triangle', leadVolume: 0.14 },
+  trap: { name: 'Midnight trap', price: 130, color: '#b07cff', bpm: 70, swing: 0,
+    kick: 'x.....x...x.....', snare: '........x.......', hat: 'x.x.x.xrx.x.x.rr',
+    chords: [[33, 57, 60, 64], [33, 57, 60, 65], [29, 57, 60, 65], [28, 56, 59, 64]],
+    stabs: 'x...............', chordWave: 'triangle', chordVolume: 0.08, chordBeats: 3.5,
+    bass: { 0: 0, 6: 0, 10: 12 }, bassWave: 'triangle', bassVolume: 0.6, bassBeats: 1.4,
+    lead: [69, 71, 72, 76, 77, 81], leadWave: 'sine', leadVolume: 0.15 },
+} };
+
+// ---------- World (fixed size, scaled to fit the window) ----------
+const W = 1200, H = 675, FLOOR = 610, R = 24, STEP = 1 / 240;
+const RIM = { left: 948, right: 1040, y: 290 };
+const BOARD = { x: 1050, y: 165, w: 14, h: 150 };
+const HOOP = { left: RIM.left, right: RIM.right, y: RIM.y, boardX: BOARD.x, boardY: BOARD.y }; // resting place
+const THREE_X = 500;       // shots from left of this are worth 3
+const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
+
+const canvas = document.getElementById('game');
+let ctx = canvas.getContext('2d'); // swapped briefly to draw shop pictures
+const stage = document.getElementById('stage');
+let view = 1;
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  view = Math.min(innerWidth / W, innerHeight / H);
+  canvas.style.width = W * view + 'px';
+  canvas.style.height = H * view + 'px';
+  stage.style.fontSize = Math.max(13, 22 * view) + 'px';
+  canvas.width = Math.round(W * view * dpr);
+  canvas.height = Math.round(H * view * dpr);
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- State ----------
+let mode = 'ready';        // ready -> aiming -> flying -> ready, or over when out of balls
+let spot = { x: 420, y: 420 };
+let ball = { x: 420, y: 420, vx: 0, vy: 0, angle: 0 };
+let pull = { x: 0, y: 0 }, grab = null;
+let shot = null;
+let score = 0, streak = 0, baskets = 0, balls = MAX_BALLS, longest = 0;
+let newBest = false, overTime = 0;
+let hoop = { phase: 0, ampX: 0, ampY: 0 };
+let best = 0;
+try { best = +localStorage.getItem('hoops-best-run') || 0; } catch {}
+let trailTime = 0, trailCount = 0;
+let netKick = 0, jump = 0, message = null, particles = [];
+
+let runCoins = 0;
+let save = { coins: 0, owned: [], equipped: { ball: 'classic', court: 'arena', trail: 'none', music: 'chill' } };
+try {
+  const old = JSON.parse(localStorage.getItem('hoops-save'));
+  if (old) {
+    save.coins = Math.max(0, Math.floor(+old.coins || 0));
+    if (Array.isArray(old.owned)) save.owned = old.owned;
+    for (const kind in SHOP) {
+      const id = old.equipped && old.equipped[kind];
+      if (Object.hasOwn(SHOP[kind].items, id) && owns(kind, id)) save.equipped[kind] = id;
+    }
+  }
+} catch {}
+function owns(kind, id) {
+  return SHOP[kind].items[id].price === 0 || save.owned.includes(`${kind}:${id}`);
+}
+function store() {
+  try { localStorage.setItem('hoops-save', JSON.stringify(save)); } catch {}
+  updateShopButton();
+}
+function earn(amount) {
+  save.coins += amount;
+  runCoins += amount;
+  store();
+}
+const equipped = kind => SHOP[kind].items[save.equipped[kind]];
+function nextUnlock() {    // the cheapest thing you don't own yet
+  let next = null;
+  for (const kind in SHOP) {
+    for (const [id, item] of Object.entries(SHOP[kind].items)) {
+      if (!owns(kind, id) && (!next || item.price < next.price)) next = item;
+    }
+  }
+  return next;
+}
+
+const level = () => 1 + Math.floor(baskets / LEVEL_EVERY);
+const onFire = () => streak >= FIRE_AT;
+function difficulty() {    // every level gets a bit harder, up to a cap
+  const n = level();
+  return {
+    ampY: n < 2 ? 0 : Math.min(90, 40 + 15 * (n - 2)),   // level 2+: hoop moves up and down
+    ampX: n < 4 ? 0 : Math.min(130, 50 + 20 * (n - 4)),  // level 4+: and side to side
+    speed: Math.min(1.8, 0.8 + 0.1 * (n - 2)),
+    preview: Math.max(0.35, PREVIEW_TIME - 0.06 * (n - 1)),
+  };
+}
+function startRun() {
+  score = streak = baskets = longest = runCoins = 0;
+  balls = MAX_BALLS;
+  newBest = false;
+  message = null;
+  newBall(420);
+}
+function newBall(x) {
+  spot = { x, y: 420 };
+  ball = { x, y: 420, vx: 0, vy: 0, angle: 0 };
+  pull = { x: 0, y: 0 };
+  mode = 'ready';
+}
+function heldPosition() {  // the ball shifts a little in the player's hands
+  return { x: spot.x + pull.x * 0.3, y: spot.y + pull.y * 0.3 };
+}
+function launchVelocity() {
+  return { vx: -pull.x * POWER, vy: -pull.y * POWER };
+}
+
+// ---------- Input ----------
+function toWorld(e) {
+  const b = canvas.getBoundingClientRect();
+  return { x: (e.clientX - b.left) / view, y: (e.clientY - b.top) / view };
+}
+canvas.addEventListener('pointerdown', e => {
+  initAudio();             // browsers only allow sound after a click
+  if (mode === 'over' && overTime > 0.5) return startRun();
+  if (mode !== 'ready' || e.button !== 0) return;
+  const p = toWorld(e);
+  if (Math.hypot(p.x - ball.x, p.y - ball.y) > 70) return;
+  grab = p;
+  mode = 'aiming';
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+});
+canvas.addEventListener('pointermove', e => {
+  const p = toWorld(e);
+  if (mode === 'aiming') {
+    const dx = p.x - grab.x, dy = p.y - grab.y;
+    const k = Math.min(1, MAX_PULL / (Math.hypot(dx, dy) || 1));
+    pull = { x: dx * k, y: dy * k };
+    Object.assign(ball, heldPosition());
+  }
+  const over = mode === 'over' || mode === 'ready' && Math.hypot(p.x - ball.x, p.y - ball.y) <= 70;
+  canvas.style.cursor = mode === 'aiming' ? 'grabbing' : mode === 'over' ? 'pointer' : over ? 'grab' : 'default';
+});
+canvas.addEventListener('pointerup', () => {
+  if (mode !== 'aiming') return;
+  if (Math.hypot(pull.x, pull.y) < 15) return newBall(spot.x); // tiny pull = cancel
+  Object.assign(ball, launchVelocity());
+  shot = { time: 0, touched: false, scored: false, dead: false, floorHits: 0, endAt: Infinity,
+           points: spot.x < THREE_X ? 3 : 2 };
+  jump = 1;
+  mode = 'flying';
+});
+canvas.addEventListener('pointercancel', () => { if (mode === 'aiming') newBall(spot.x); });
+
+// ---------- Sound ----------
+let audio = null;
+function initAudio() {
+  try {
+    audio = audio || new AudioContext();
+    audio.resume();
+    if (!music) {
+      music = buildMusic(audio);
+      setInterval(scheduleMusic, 50);
+    }
+  } catch {}
+}
+function tone(freq, length, volume, type = 'sine', delay = 0) {
+  if (!audio) return;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(volume, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + length);
+  o.connect(g).connect(audio.destination);
+  o.start(t);
+  o.stop(t + length);
+}
+
+// ---------- Music ----------
+// A beat made from oscillators and noise. It gets busier on a streak, faster with
+// each level, and muffled in the shop and on the game over screen.
+let music = null, musicOn = true;
+let preview = null;        // track being tried out in the shop
+try { musicOn = localStorage.getItem('hoops-music') !== 'off'; } catch {}
+const musicButton = document.getElementById('music-button');
+const pitch = note => 440 * 2 ** ((note - 69) / 12);
+
+function buildMusic(ac) {
+  const bus = ac.createGain(), filter = ac.createBiquadFilter();
+  bus.gain.value = musicOn ? MUSIC_VOLUME : 0;
+  filter.type = 'lowpass';
+  filter.frequency.value = 5000;
+  bus.connect(filter).connect(ac.destination);
+  const noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return { ac, bus, filter, noise, step: 0, next: 0, walk: 2 };
+}
+function envelope(t, length, volume, attack = 0.005) {
+  const g = music.ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(volume, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  g.connect(music.bus);
+  return g;
+}
+function playNote(freq, t, length, volume, type, slideTo, cut) {
+  const o = music.ac.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + length * 0.5);
+  const out = envelope(t, length, volume);
+  if (cut) {
+    const f = music.ac.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = cut;
+    o.connect(f).connect(out);
+  } else o.connect(out);
+  o.start(t);
+  o.stop(t + length);
+}
+function playNoise(t, length, volume, highpass) {
+  const n = music.ac.createBufferSource(), f = music.ac.createBiquadFilter();
+  n.buffer = music.noise;
+  f.type = 'highpass';
+  f.frequency.value = highpass;
+  n.connect(f).connect(envelope(t, length, volume, 0.002));
+  n.start(t);
+  n.stop(t + length);
+}
+const activeTrack = () => SHOP.music.items[preview || save.equipped.music];
+function playStep(track, step, t, beat, fire) {
+  const s = step % 16, bar = Math.floor(step / 16), [bassNote, ...notes] = track.chords[bar % track.chords.length];
+  if (s % 2) t += beat * track.swing;
+  // drums
+  if (track.kick[s] === 'x') playNote(130, t, 0.28, 0.55, 'sine', 42);
+  if (track.snare[s] === 'x') {
+    playNoise(t, 0.16, 0.28, 1400);
+    playNote(190, t, 0.1, 0.18, 'triangle', 120);
+  }
+  const hat = track.hat[s], hatVolume = s % 4 === 2 ? 0.11 : 0.07;
+  if (hat === 'r') for (let i = 0; i < 3; i++) playNoise(t + i * beat / 12, 0.03, 0.08, 7000);
+  else if (hat !== '.' || fire) playNoise(t, hat === 'o' ? 0.14 : 0.045, hatVolume, 7000);
+  // bass
+  if (s in track.bass) {
+    playNote(pitch(bassNote + 12 + track.bass[s]), t, beat * track.bassBeats, track.bassVolume, track.bassWave, 0, track.bassCut);
+  }
+  // chords
+  if (track.stabs && (track.stabs[s] === 'x' || (fire && s === 11))) {
+    notes.forEach((n, i) => {
+      playNote(pitch(n), t + i * 0.008, beat * track.chordBeats, track.chordVolume, track.chordWave, 0, track.chordCut);
+      if (track.organ) playNote(pitch(n + 12), t, beat * track.chordBeats, track.chordVolume * 0.5, 'sine');
+    });
+  }
+  if (track.arp) playNote(pitch(notes[s % notes.length] + (s % 8 > 3 ? 12 : 0)), t, beat * 0.22, track.arp, 'square');
+  // melody: a random walk, so it never repeats exactly; rests every other two bars unless on fire
+  if ((fire || bar % 4 >= 2) && s % 2 === 0 && Math.random() < (fire ? 0.6 : 0.4)) {
+    music.walk = Math.max(0, Math.min(track.lead.length - 1, music.walk + Math.floor(Math.random() * 5) - 2));
+    playNote(pitch(track.lead[music.walk]), t, beat * 0.8, track.leadVolume * (fire ? 1.25 : 1), track.leadWave);
+  }
+}
+function scheduleMusic() {
+  const now = audio.currentTime;
+  if (!(musicOn || preview) || audio.state !== 'running') return;
+  const muffled = !preview && (mode === 'over' || shop.open), track = activeTrack();
+  music.filter.frequency.setTargetAtTime(muffled ? 500 : onFire() ? 12000 : 5000, now, 0.15);
+  if (music.next < now) music.next = now + 0.05;
+  while (music.next < now + 0.25) {
+    const beat = 60 / (track.bpm + Math.min(16, 2 * (level() - 1)));
+    playStep(track, music.step++, music.next, beat, onFire() && !muffled && !preview);
+    music.next += beat / 4;
+  }
+}
+function showMusicButton() {
+  musicButton.textContent = `Music: ${musicOn ? 'on' : 'off'}`;
+}
+function toggleMusic() {
+  musicOn = !musicOn;
+  try { localStorage.setItem('hoops-music', musicOn ? 'on' : 'off'); } catch {}
+  showMusicButton();
+  initAudio();
+  setMusicVolume();
+}
+function setMusicVolume() {
+  if (music) music.bus.gain.setTargetAtTime(musicOn || preview ? MUSIC_VOLUME : 0, audio.currentTime, 0.03);
+}
+function listen(id) {      // try a track in the shop; null stops
+  if (preview === id) return;
+  preview = id;
+  if (music) music.step = 0;
+  setMusicVolume();
+}
+musicButton.onclick = toggleMusic;
+addEventListener('keydown', e => {
+  if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleMusic();
+});
+document.addEventListener('visibilitychange', () => {  // go quiet when you switch tabs
+  if (audio) document.hidden ? audio.suspend() : audio.resume();
+});
+showMusicButton();
+
+// ---------- Crowd (arena only) ----------
+let crowd = { cheer: 0, sad: 0, rise: 0, clock: 0 };
+const hasCrowd = () => save.equipped.court === 'arena';
+function crowdNoise(t, length, volume, from, to) {  // a roar: noise that swells and fades
+  const n = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  n.buffer = music.noise;
+  n.loop = true;
+  f.type = 'bandpass';
+  f.Q.value = 0.7;
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.linearRampToValueAtTime(to, t + length);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(volume, t + 0.18);
+  g.gain.setValueAtTime(volume, t + length * 0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  n.connect(f).connect(g).connect(audio.destination);
+  n.start(t, Math.random());
+  n.stop(t + length);
+}
+function crowdVoice(t, length, volume, from, to) {  // one "wooo" or "awww"
+  const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + length * 0.6);
+  f.type = 'lowpass';
+  f.frequency.value = 900;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(volume, t + length * 0.3);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  o.connect(f).connect(g).connect(audio.destination);
+  o.start(t);
+  o.stop(t + length);
+}
+function crowdCheer(strength) {  // 0 to 1
+  crowd.cheer = Math.max(crowd.cheer, 0.6 + 0.4 * strength);
+  crowd.sad = 0;
+  if (!hasCrowd() || !audio || !music) return;
+  const t = audio.currentTime, length = 1.8 + strength * 1.2;
+  crowdNoise(t, length, 0.16 + 0.14 * strength, 900, 1300);
+  for (let i = 0; i < 5 + strength * 5; i++) {
+    const pitch = 280 + Math.random() * 260;
+    crowdVoice(t + Math.random() * 0.5, 0.6 + Math.random() * 0.7, 0.022, pitch, pitch * 1.5);
+  }
+}
+function crowdGroan() {
+  crowd.sad = 1;
+  crowd.cheer = 0;
+  if (!hasCrowd() || !audio || !music) return;
+  const t = audio.currentTime;
+  crowdNoise(t, 1.1, 0.16, 600, 350);
+  for (let i = 0; i < 8; i++) {
+    const pitch = 170 + Math.random() * 170;
+    crowdVoice(t + Math.random() * 0.15, 0.8 + Math.random() * 0.4, 0.07, pitch, pitch * 0.72);
+  }
+}
+function updateCrowd(dt) {
+  crowd.clock += dt;
+  crowd.cheer = Math.max(onFire() ? 0.4 : 0, crowd.cheer - dt * 0.4);  // stays on its feet during a streak
+  crowd.sad = Math.max(0, crowd.sad - dt * 0.7);
+  crowd.rise += ((mode === 'flying' ? 1 : 0) - crowd.rise) * Math.min(1, dt * 8);
+}
+function drawCrowd() {
+  const shirts = ['#f2703a', '#f2703a', '#e9e4d8', '#3f7fc4', '#c93f4e', '#e8b93e', '#4b9c78', '#7a5bb0'];
+  const skins = ['#f0c8a0', '#d9a074', '#b87a4e', '#8d5a3a', '#5f3b26'], hairs = ['#2a1c14', '#4d3020', '#15131a', '#b98a4a', '#8c8c92'];
+  for (let row = 0; row < 4; row++) {
+    const base = 262 + row * 66, size = 11 + row * 1.2;
+    ctx.fillStyle = ['#161c33', '#1a213b', '#1e2643', '#222b4b'][row];
+    ctx.fillRect(0, base - 6, W, 90);
+    for (let i = 0; i < 31; i++) {
+      const id = row * 40 + i + 1, mood = scatter(id);
+      const x = i * 40 + (row % 2 ? 20 : 0) + (scatter(id + 300) - 0.5) * 10;
+      const excited = crowd.cheer > mood * 0.55;
+      const hop = excited ? Math.abs(Math.sin(crowd.clock * (7 + mood * 3) + mood * 20)) * crowd.cheer * 18 : 0;
+      const sway = Math.sin(crowd.clock * 1.3 + mood * 40) * 1.5;
+      const y = base - hop - crowd.rise * 9 * mood + crowd.sad * 7 * (0.5 + mood) + sway;
+      const shirt = shirts[Math.floor(scatter(id + 100) * shirts.length)], skin = skins[Math.floor(scatter(id + 200) * skins.length)];
+      line([[x, y + size + 12], [x, base + 60]], shirt, size * 2.1);
+      if (excited) {
+        const wave = Math.sin(crowd.clock * 11 + mood * 30) * 5;
+        line([[x - size, y + size + 8], [x - size - 5 + wave, y - size - 8]], skin, 5);
+        line([[x + size, y + size + 8], [x + size + 5 + wave, y - size - 8]], skin, 5);
+      } else if (crowd.sad > 0.25 && mood > 0.6) {  // hands on head
+        line([[x - size, y + size + 8], [x - size - 6, y + 2], [x - 5, y - size]], skin, 5);
+        line([[x + size, y + size + 8], [x + size + 6, y + 2], [x + 5, y - size]], skin, 5);
+      }
+      circle(x, y - 2, size, hairs[Math.floor(scatter(id + 400) * hairs.length)]);
+      circle(x, y + 2, size * 0.86, skin);
+      if (excited) circle(x, y + 6, 3, '#4a1c1c');
+    }
+    ctx.fillStyle = `rgba(14, 18, 38, ${0.32 + row * 0.05})`;  // stands are dimmer than the court
+    ctx.fillRect(0, row ? base - 40 : 170, W, 580 - base + 40);
+  }
+}
+
+// ---------- Physics ----------
+function fly(b, dt) {      // shared with the aim preview, so the preview is exact
+  b.vy += GRAVITY * dt;
+  b.x += b.vx * dt;
+  b.y += b.vy * dt;
+}
+function hitPoint(px, py, radius) {  // bounce the ball off a round obstacle
+  const dx = ball.x - px, dy = ball.y - py, d = Math.hypot(dx, dy) || 0.001;
+  if (d >= radius) return 0;
+  const nx = dx / d, ny = dy / d, vn = ball.vx * nx + ball.vy * ny;
+  ball.x = px + nx * radius;
+  ball.y = py + ny * radius;
+  if (vn >= 0) return 0;
+  ball.vx -= (1 + BOUNCE) * vn * nx;
+  ball.vy -= (1 + BOUNCE) * vn * ny;
+  return -vn;
+}
+function moveHoop(dt) {
+  const d = difficulty(), ease = Math.min(1, dt * 1.5);
+  hoop.ampX += (d.ampX - hoop.ampX) * ease;
+  hoop.ampY += (d.ampY - hoop.ampY) * ease;
+  hoop.phase += d.speed * dt;
+  const dx = -hoop.ampX * (0.5 - 0.5 * Math.cos(hoop.phase * 0.7));
+  const dy = hoop.ampY * Math.sin(hoop.phase);
+  RIM.left = HOOP.left + dx;
+  RIM.right = HOOP.right + dx;
+  RIM.y = HOOP.y + dy;
+  BOARD.x = HOOP.boardX + dx;
+  BOARD.y = HOOP.boardY + dy;
+}
+function tick(dt) {
+  const rimY = RIM.y;
+  moveHoop(dt);
+  if (mode === 'flying') {
+    step(dt, rimY);
+    const colors = equipped('trail').colors;
+    if (colors.length && mode === 'flying' && (trailTime += dt) > 0.014) {
+      trailTime = 0;
+      particles.push({ trail: true, x: ball.x, y: ball.y, life: 0.6, color: colors[trailCount++ % colors.length] });
+    }
+  }
+}
+function step(dt, prevRimY) {
+  shot.time += dt;
+  const prevY = ball.y;
+  fly(ball, dt);
+  ball.angle += ball.vx * dt / 60;
+
+  const nearX = Math.max(BOARD.x, Math.min(ball.x, BOARD.x + BOARD.w));
+  const nearY = Math.max(BOARD.y, Math.min(ball.y, BOARD.y + BOARD.h));
+  const board = hitPoint(nearX, nearY, R);
+  const rim = Math.max(hitPoint(RIM.left, RIM.y, R + 4), hitPoint(RIM.right, RIM.y, R + 4));
+  if (board || rim) shot.touched = true;
+  if (board > 60) tone(140, 0.12, 0.25, 'triangle');
+  if (rim > 60) tone(420, 0.18, 0.12, 'square');
+
+  if (ball.x > RIM.left && ball.x < RIM.right) {
+    if (prevY > prevRimY && ball.y <= RIM.y) shot.dead = true; // came up through the net
+    if (prevY < prevRimY && ball.y >= RIM.y && !shot.scored && !shot.dead) scoreShot();
+  }
+  if (shot.scored && ball.y < RIM.y + 80) {  // the net slows the ball
+    ball.vx *= 1 - 8 * dt;
+    if (ball.vy > 420) ball.vy *= 1 - 6 * dt;
+  }
+
+  if (ball.y > FLOOR - R && ball.vy > 0) {
+    ball.y = FLOOR - R;
+    if (ball.vy > 80) tone(90, 0.12, 0.3);
+    ball.vy *= -BOUNCE;
+    ball.vx *= 0.8;
+    if (++shot.floorHits === 2) shot.endAt = Math.min(shot.endAt, shot.time);
+  }
+  if (ball.x < -60 || ball.x > W + 60 || shot.time > 7) shot.endAt = shot.time;
+  if (shot.time >= shot.endAt) endShot();
+}
+function scoreShot() {
+  shot.scored = true;
+  shot.endAt = shot.time + 1.2;
+  const swish = !shot.touched;
+  streak++;
+  baskets++;
+  longest = Math.max(longest, streak);
+  const points = (shot.points + (swish ? 1 : 0)) * (onFire() ? 2 : 1);
+  const saved = swish && balls < MAX_BALLS;  // a swish wins back a lost ball
+  if (saved) balls++;
+  score += points;
+  if (score > best) {
+    best = score;
+    newBest = true;
+    try { localStorage.setItem('hoops-best-run', best); } catch {}
+  }
+  netKick = 1;
+  crowdCheer(swish || onFire() ? 1 : 0.4);
+  const coins = COINS.basket + (swish ? COINS.swish : 0) + (onFire() ? COINS.fire : 0);
+  earn(coins);
+  const bonus = saved ? 'Ball won back! ' : streak === FIRE_AT ? 'On fire! Double points. ' : '';
+  const note = `${bonus}+${coins} ${coins === 1 ? 'coin' : 'coins'}`;
+  message = { text: `${swish ? 'Swish! ' : ''}+${points}`, note, life: 1.4 };
+  [523, 659, 784].forEach((f, i) => tone(f * (1 + Math.min(streak - 1, 8) * 0.06), 0.25, 0.12, 'triangle', i * 0.08));
+  const colors = ['#ffcf4a', '#f2703a', '#ffffff', '#5cc4d6'];
+  for (let i = 0; i < 36; i++) {
+    particles.push({ x: (RIM.left + RIM.right) / 2, y: RIM.y + 20,
+      vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 480,
+      life: 1, color: colors[i % 4] });
+  }
+}
+function endShot() {
+  if (shot.scored) {       // move to a new, clearly different spot
+    let x;
+    do x = 250 + Math.random() * 450; while (Math.abs(x - spot.x) < 90);
+    newBall(x);
+    if (baskets % LEVEL_EVERY === 0) {
+      const n = level();
+      const note = n === 2 ? 'The hoop is moving' : n === 4 ? 'Now it slides sideways too' : 'Tougher hoop, shorter aim line';
+      earn(COINS.levelUp);
+      message = { text: `Level ${n}`, note: `${note}. +${COINS.levelUp} coins`, life: 2 };
+      [392, 523, 784].forEach((f, i) => tone(f, 0.3, 0.12, 'triangle', i * 0.12));
+    }
+  } else {
+    streak = 0;
+    balls--;
+    crowdGroan();
+    newBall(spot.x);
+    if (balls > 0) {
+      message = { text: 'Miss!', note: balls === 1 ? 'Last ball' : `${balls} balls left`, life: 1.2 };
+      tone(180, 0.3, 0.15, 'triangle');
+    } else {
+      mode = 'over';
+      overTime = 0;
+      message = null;
+      [330, 262, 196].forEach((f, i) => tone(f, 0.35, 0.15, 'triangle', i * 0.18));
+    }
+  }
+}
+
+// ---------- Drawing ----------
+function line(points, color, width) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+function circle(x, y, r, color) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+function text(str, x, y, size, color, align = 'left') {
+  ctx.font = `bold ${size}px ${FONT}`;
+  ctx.textAlign = align;
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+}
+function drawCourt(id = save.equipped.court) {
+  const court = SHOP.court.items[id];
+  drawBackdrop[id]();
+  ctx.fillStyle = court.floor;
+  ctx.fillRect(0, 580, W, H - 580);
+  for (let y = 598; y < H; y += 19) line([[0, y], [W, y]], court.boards, 2);
+  if (id === 'arena') {
+    ctx.beginPath();
+    ctx.moveTo(800, 592);
+    ctx.lineTo(1160, 592);
+    ctx.lineTo(1190, 662);
+    ctx.lineTo(770, 662);
+    ctx.closePath();
+    ctx.fillStyle = '#b5452a';
+    ctx.fill();
+    ctx.strokeStyle = '#fff4e0';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+  line([[THREE_X + 25, 580], [THREE_X - 25, H]], '#fff4e0', 5);
+  text('3 PT', THREE_X - 95, 660, 20, '#fff4e0');
+  text('2 PT', THREE_X + 40, 660, 20, '#fff4e0');
+}
+const scatter = i => (Math.sin(i * 127.1) * 43758.5 % 1 + 1) % 1; // fixed "random" 0..1
+function bands(colors) {
+  const h = 580 / colors.length;
+  colors.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * h, W, h + 1); });
+}
+const drawBackdrop = {
+  arena() {
+    bands(['#0e1226']);
+    for (let x = 110; x < W; x += 196) {   // roof lights and their beams
+      ctx.beginPath();
+      ctx.moveTo(x - 24, 14);
+      ctx.lineTo(x + 24, 14);
+      ctx.lineTo(x + 120, 580);
+      ctx.lineTo(x - 120, 580);
+      ctx.fillStyle = '#ffffff0a';
+      ctx.fill();
+      line([[x - 24, 12], [x + 24, 12]], '#fff6dc', 9);
+    }
+    drawCrowd();
+    ctx.fillStyle = '#080b18';             // courtside screen
+    ctx.fillRect(0, 520, W, 60);
+    const happy = crowd.cheer > 0.45;
+    line([[0, 520], [W, 520]], happy ? '#ffcf4a' : '#3f7fc4', 4);
+    const words = onFire() ? 'ON FIRE!' : happy ? 'COUNT IT!' : crowd.sad > 0.2 ? 'SO CLOSE' : "LET'S GO!";
+    for (let i = -1; i < 5; i++) {
+      text(words, i * 300 + crowd.clock * 40 % 300 + 60, 561, 30, happy ? '#ffcf4a' : '#7fb2ea');
+    }
+  },
+  gym() {
+    bands(['#1f4e5f']);
+    ctx.fillStyle = '#286173';
+    for (let x = 0; x < W; x += 150) ctx.fillRect(x + 4, 60, 142, 440);
+    ctx.fillStyle = '#173c4a';
+    ctx.fillRect(0, 500, W, 80);
+  },
+  sunset() {
+    bands(['#4b2a63', '#6b3069', '#93396a', '#bb4a63', '#d9655a', '#ea8455']);
+    circle(620, 470, 85, '#ffd277');
+    ctx.fillStyle = '#5b3a78';
+    ctx.fillRect(0, 480, W, 100);
+    for (let i = 0; i < 5; i++) line([[545 + i * 14, 495 + i * 17], [695 - i * 14, 495 + i * 17]], '#f0a067', 5);
+  },
+  city() {
+    bands(['#10162e', '#151d3a', '#1b2548']);
+    circle(300, 200, 38, '#f3eccb');
+    for (let b = 0; b < 12; b++) {
+      const top = 270 + scatter(b + 1) * 190, x = b * 100;
+      ctx.fillStyle = b % 2 ? '#26315a' : '#2d3966';
+      ctx.fillRect(x, top, 101, 580 - top);
+      ctx.fillStyle = '#e9c46a';
+      for (let y = top + 18, n = 0; y < 555; y += 30) {
+        for (let k = 0; k < 4; k++) if (scatter(b * 90 + ++n) > 0.6) ctx.fillRect(x + 14 + k * 21, y, 10, 14);
+      }
+    }
+  },
+  moon() {
+    bands(['#0b0d1a']);
+    for (let i = 1; i < 110; i++) circle(scatter(i) * W, scatter(i + 500) * 560, 1 + scatter(i + 900) * 2, '#ffffff');
+    circle(560, 330, 75, '#2f7fd0');
+    circle(535, 310, 26, '#4fae62');
+    circle(585, 352, 20, '#4fae62');
+    ctx.beginPath();
+    ctx.moveTo(0, 580);
+    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, 525 + Math.sin(x / 130) * 18 + Math.sin(x / 47) * 7);
+    ctx.lineTo(W, 580);
+    ctx.fillStyle = '#5e6373';
+    ctx.fill();
+  },
+};
+function drawHoopBack() {
+  const armY = BOARD.y + 75;
+  line([[1130, FLOOR], [1130, armY], [BOARD.x + BOARD.w, armY]], equipped('court').pole, 14);
+  ctx.fillStyle = '#f7f7f2';
+  ctx.fillRect(BOARD.x, BOARD.y, BOARD.w, BOARD.h);
+  ctx.fillStyle = '#f2703a';
+  ctx.fillRect(BOARD.x, BOARD.y + 55, 4, 60);
+  line([[RIM.right, RIM.y], [BOARD.x, RIM.y]], '#e2511f', 8);
+}
+function drawHoopFront() {
+  const sway = Math.sin(netKick * 14) * netKick * 10, drop = 72 + netKick * 14;
+  const at = (i, t) => {   // point on the net: i across (0..6), t down (0..1)
+    const mid = (RIM.left + RIM.right) / 2, half = (RIM.right - RIM.left) / 2 * (1 - 0.38 * t);
+    return [mid + (i / 3 - 1) * half + sway * t, RIM.y + drop * t];
+  };
+  for (let row = 0; row < 4; row++) {
+    for (let i = 0; i < 6; i++) {
+      line([at(i, row / 4), at(i + 1, (row + 1) / 4)], '#ffffffcc', 2);
+      line([at(i + 1, row / 4), at(i, (row + 1) / 4)], '#ffffffcc', 2);
+    }
+  }
+  line([[RIM.left, RIM.y], [RIM.right, RIM.y]], '#e2511f', 8);
+}
+function drawPlayer() {
+  const lift = Math.sin(jump * Math.PI) * 40;
+  const x = spot.x - 30, y = FLOOR - lift;
+  const crouch = mode === 'aiming' ? Math.hypot(pull.x, pull.y) / MAX_PULL * 14 : 0;
+  const hip = y - 68 + crouch, shoulder = hip - 58, skin = '#8d5a3a';
+  const hand = mode === 'flying' ? { x: spot.x + 22, y: shoulder - 52 }
+                                 : { x: ball.x - 8, y: ball.y + R - 4 };
+  ctx.globalAlpha = 0.2;
+  ctx.beginPath();
+  ctx.ellipse(x, FLOOR + 3, 34, 7, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#000';
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  for (const side of [-1, 1]) {
+    line([[x + side * 6, hip], [x + side * 13 + crouch, (hip + y) / 2], [x + side * 14, y - 4]], skin, 11);
+    line([[x + side * 14 - 4, y - 2], [x + side * 14 + 12, y - 2]], '#ffffff', 9);
+  }
+  line([[x, hip + 10], [x, hip - 4]], '#a83a17', 32);
+  line([[x, hip - 6], [x, shoulder + 4]], '#f2703a', 28);
+  circle(x + 4, shoulder - 24, 17, skin);
+  line([[x - 12, shoulder - 30], [x + 20, shoulder - 30]], '#ffffff', 5);
+  line([[x + 4, shoulder + 6], [x + 28, shoulder - 2], [hand.x, hand.y]], skin, 10);
+}
+function drawBall() {
+  ctx.save();
+  ctx.translate(ball.x, ball.y);
+  ctx.rotate(ball.angle);
+  paintBall(equipped('ball'));
+  ctx.restore();
+}
+function paintBall(skin) { // centred on 0,0
+  circle(0, 0, R, skin.fill);
+  if (skin.wedges) {
+    skin.wedges.forEach((color, i) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, R, i * Math.PI / 3, (i + 1) * Math.PI / 3);
+      ctx.fillStyle = color;
+      ctx.fill();
+    });
+    circle(0, 0, 5, '#ffffff');
+    return;
+  }
+  ctx.beginPath();
+  if (skin.stripes) {
+    for (const bend of [-26, -9, 9, 26]) {
+      ctx.moveTo(0, -R + 2);
+      ctx.quadraticCurveTo(bend * 1.5, 0, 0, R - 2);
+    }
+  } else {
+    ctx.moveTo(-R, 0); ctx.lineTo(R, 0);
+    ctx.moveTo(0, -R); ctx.lineTo(0, R);
+    ctx.moveTo(-15, -18); ctx.quadraticCurveTo(-3, 0, -15, 18);
+    ctx.moveTo(15, -18); ctx.quadraticCurveTo(3, 0, 15, 18);
+  }
+  ctx.moveTo(R, 0);
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.strokeStyle = skin.stripes || skin.seam;
+  ctx.lineWidth = skin.stripes ? 4 : 2.5;
+  ctx.stroke();
+  if (skin.shine) circle(-9, -10, 5, '#fff6cf');
+}
+function drawAim() {
+  const amount = Math.hypot(pull.x, pull.y);
+  if (amount < 15) return;
+  const power = amount / MAX_PULL;
+  const color = `hsl(${50 - power * 40} 100% 62%)`;
+  const end = [spot.x + pull.x, spot.y + pull.y];
+  line([[ball.x, ball.y], end], color, 5);
+  circle(end[0], end[1], 9, color);
+  text(`${Math.round(power * 100)}%`, end[0], end[1] + 34, 20, '#ffffff', 'center');
+
+  const p = { ...heldPosition(), ...launchVelocity() };
+  const steps = Math.round(difficulty().preview / STEP);
+  for (let i = 1; i <= steps; i++) {
+    fly(p, STEP);
+    if (i % 10 === 0) {
+      ctx.globalAlpha = 1 - 0.75 * i / steps;
+      circle(p.x, p.y, 6 - 3 * i / steps, '#ffffff');
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawParticles(trails) {
+  for (const p of particles) {
+    if (!!p.trail !== trails) continue;
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    if (p.trail) circle(p.x, p.y, 3 + 11 * Math.max(0, p.life), p.color);
+    else ctx.fillRect(p.x, p.y, 9, 9);
+  }
+  ctx.globalAlpha = 1;
+}
+function draw() {
+  const s = canvas.width / W;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  drawCourt();
+  drawHoopBack();
+  drawPlayer();
+  if (mode === 'aiming') drawAim();
+  drawParticles(true);
+  drawBall();
+  drawHoopFront();
+  if (ball.y < -R) {         // ball is above the screen: point to it
+    line([[ball.x - 12, 24], [ball.x, 10], [ball.x + 12, 24]], '#ffcf4a', 5);
+  }
+  drawParticles(false);
+
+  text(score, 36, 74, 60, '#ffffff');
+  text(`Best ${best}`, 38, 106, 20, '#cfe6ec');
+  if (streak > 1) text(`${streak} in a row${onFire() ? ', double points' : ''}`, 38, 136, 20, '#ffcf4a');
+  text(`Level ${level()}`, W - 36, 48, 28, '#ffffff', 'right');
+  for (let i = 0; i < LEVEL_EVERY; i++) {  // progress to the next level
+    const x = W - 36 - (LEVEL_EVERY - i) * 26;
+    line([[x + 6, 66], [x + 22, 66]], i < baskets % LEVEL_EVERY ? '#ffcf4a' : '#ffffff40', 6);
+  }
+  for (let i = 0; i < MAX_BALLS; i++) {    // balls left
+    circle(W - 48 - i * 32, 98, 12, i < balls ? '#ee7a2b' : '#ffffff30');
+  }
+  if (message) {
+    ctx.globalAlpha = Math.min(1, message.life * 2);
+    text(message.text, W / 2, 110, 54, '#ffcf4a', 'center');
+    if (message.note) text(message.note, W / 2, 148, 26, '#ffffff', 'center');
+    ctx.globalAlpha = 1;
+  } else if (baskets === 0 && balls === MAX_BALLS && mode === 'ready') {
+    text('Pull the ball back, then let go to shoot', W / 2, 110, 30, '#ffffff', 'center');
+    text('Three misses and the run is over. A swish wins a ball back.', W / 2, 146, 22, '#cfe6ec', 'center');
+  }
+  if (mode === 'over') drawGameOver();
+}
+function drawGameOver() {
+  ctx.globalAlpha = 0.8;
+  ctx.fillStyle = '#0d1a22';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  text(newBest ? 'New best!' : 'Out of balls', W / 2, 200, 44, '#ffcf4a', 'center');
+  text(score, W / 2, 330, 130, '#ffffff', 'center');
+  const gap = best - score;
+  text(newBest ? 'Can you beat it?' : gap ? `${gap} short of your best` : 'You matched your best', W / 2, 385, 26, '#ffffff', 'center');
+  text(`Level ${level()}   |   ${baskets} baskets   |   Longest streak ${longest}`, W / 2, 430, 22, '#cfe6ec', 'center');
+  const next = nextUnlock(), missing = next && next.price - save.coins;
+  text(`+${runCoins} ${runCoins === 1 ? 'coin' : 'coins'} this run`, W / 2, 482, 26, '#ffcf4a', 'center');
+  if (next) {
+    text(missing > 0 ? `${missing} more to unlock ${next.name}` : `You can unlock ${next.name} in the shop!`,
+      W / 2, 516, 22, '#ffffff', 'center');
+  }
+  text('Click to play again', W / 2, 590, 32, '#ffcf4a', 'center');
+}
+
+// ---------- Shop ----------
+const shop = document.getElementById('shop'), shopButton = document.getElementById('shop-button');
+const coinText = n => `${n} ${n === 1 ? 'coin' : 'coins'}`;
+function updateShopButton() {
+  const next = nextUnlock();
+  shopButton.textContent = `Shop: ${coinText(save.coins)}`;
+  shopButton.classList.toggle('can-buy', !!next && next.price <= save.coins);
+}
+function paintPicture(picture, kind, id) {
+  const main = ctx, item = SHOP[kind].items[id];
+  picture.width = 240;
+  picture.height = 135;
+  ctx = picture.getContext('2d');
+  ctx.lineCap = ctx.lineJoin = 'round';
+  if (kind === 'court') {
+    ctx.scale(0.2, 0.2);
+    drawCourt(id);
+  } else {
+    ctx.fillStyle = '#1f4e5f';
+    ctx.fillRect(0, 0, 240, 135);
+    if (kind === 'music') {                // sound bars in the track's colour
+      for (let i = 0; i < 11; i++) {
+        const h = 12 + scatter(i + item.bpm) * 42;
+        line([[30 + i * 18, 67 - h], [30 + i * 18, 67 + h]], item.color, 10);
+      }
+    } else if (kind === 'ball') {
+      ctx.translate(120, 67);
+      ctx.scale(2, 2);
+      paintBall(item);
+    } else {
+      for (let i = 0; i < 18 && item.colors.length; i++) {
+        ctx.globalAlpha = 0.15 + i / 24;
+        circle(30 + i * 9, 105 - i * 3.4, 4 + i * 0.6, item.colors[i % item.colors.length]);
+      }
+      ctx.globalAlpha = 1;
+      ctx.translate(196, 42);
+      paintBall(equipped('ball'));
+    }
+  }
+  ctx = main;
+}
+function renderShop() {
+  document.getElementById('shop-coins').textContent = coinText(save.coins);
+  const list = document.getElementById('shop-items');
+  list.replaceChildren();
+  for (const kind in SHOP) {
+    const title = document.createElement('h3'), row = document.createElement('div');
+    title.textContent = SHOP[kind].title;
+    row.className = 'row';
+    for (const [id, item] of Object.entries(SHOP[kind].items)) {
+      const owned = owns(kind, id), on = save.equipped[kind] === id, short = item.price - save.coins;
+      const card = document.createElement('button'), picture = document.createElement('canvas');
+      const name = document.createElement('span'), status = document.createElement('span');
+      card.type = 'button';
+      card.id = `item-${kind}-${id}`;
+      card.className = 'item' + (on ? ' equipped' : '') + (!owned && short > 0 ? ' locked' : '');
+      card.setAttribute('aria-pressed', on);
+      name.textContent = item.name;
+      status.className = 'status';
+      status.textContent = on ? 'Equipped' : owned ? 'Equip' : short > 0 ? coinText(item.price) : `Buy for ${item.price}`;
+      paintPicture(picture, kind, id);
+      card.append(picture, name, status);
+      card.onclick = () => choose(kind, id);
+      if (kind !== 'music') {
+        row.append(card);
+        continue;
+      }
+      const cell = document.createElement('div'), sample = document.createElement('button');
+      cell.className = 'cell';
+      sample.type = 'button';
+      sample.id = `listen-${id}`;
+      sample.className = 'listen' + (preview === id ? ' playing' : '');
+      sample.textContent = preview === id ? 'Stop' : 'Listen';
+      sample.setAttribute('aria-label', `${sample.textContent}: ${item.name}`);
+      sample.onclick = () => {
+        listen(preview === id ? null : id);
+        refreshShop(sample.id);
+      };
+      cell.append(card, sample);
+      row.append(cell);
+    }
+    list.append(title, row);
+  }
+}
+function choose(kind, id) {
+  const item = SHOP[kind].items[id];
+  if (!owns(kind, id)) {
+    if (save.coins < item.price) return tone(150, 0.2, 0.15, 'triangle');
+    save.coins -= item.price;
+    save.owned.push(`${kind}:${id}`);
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 0.12, 'triangle', i * 0.07));
+  } else {
+    tone(520, 0.1, 0.1, 'triangle');
+  }
+  save.equipped[kind] = id;
+  store();
+  if (kind === 'music') {
+    listen(null);
+    if (musicOn) listen(id);               // play what you just picked
+  }
+  refreshShop(`item-${kind}-${id}`);
+}
+function refreshShop(focusId) {            // redraw without losing your place
+  const scroll = shop.scrollTop;
+  renderShop();
+  document.getElementById(focusId).focus({ preventScroll: true });
+  shop.scrollTop = scroll;
+}
+shop.addEventListener('close', () => listen(null));
+shopButton.onclick = () => {
+  initAudio();
+  renderShop();
+  shop.showModal();        // the game pauses while the shop is open
+};
+document.getElementById('shop-close').onclick = () => shop.close();
+updateShopButton();
+
+// ---------- Main loop ----------
+let last = performance.now(), pending = 0;
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+  last = now;
+  if (shop.open) {
+    draw();
+    return requestAnimationFrame(frame);
+  }
+  pending += dt;
+  while (pending >= STEP) {
+    tick(STEP);
+    pending -= STEP;
+  }
+  netKick = Math.max(0, netKick - dt * 1.4);
+  jump = Math.max(0, jump - dt * 2);
+  overTime += dt;
+  updateCrowd(dt);
+  if (onFire() && mode !== 'over') {       // flames on the ball
+    particles.push({ x: ball.x - 6 + (Math.random() - 0.5) * R, y: ball.y - 8, vx: (Math.random() - 0.5) * 80,
+      vy: -220, life: 0.45, color: Math.random() < 0.5 ? '#ffcf4a' : '#ff5a2a' });
+  }
+  if (message && (message.life -= dt) <= 0) message = null;
+  for (const p of particles) { if (!p.trail) fly(p, dt); p.life -= dt; }
+  particles = particles.filter(p => p.life > 0);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

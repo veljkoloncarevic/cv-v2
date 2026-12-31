@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block description %}{{ description }}{% endblock %}
+
+{% block head_extra %}
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/games.css') }}">
+{% endblock %}
+
+{% block body %}
+<a class="skip-link" href="#main">Skip to content</a>
+
+{% set games_active = true %}
+{% include "public/_topbar.html" %}
+
+{% set game_url = url_for('static', filename='games/pull-up-jumper.html') %}
+<main id="main" class="games-page">
+  <h1 class="games-page__title">Games</h1>
+  <article>
+    <div class="game__head">
+      <h2 class="game__title">Pull-Up Jumper</h2>
+      <a class="game__open" href="{{ game_url }}" target="_blank" rel="noopener">Play in a full window</a>
+    </div>
+    <iframe class="game__frame" src="{{ game_url }}" title="Pull-Up Jumper, a basketball game"
+            allow="autoplay"></iframe>
+    <p class="game__help">Pull the ball back, then let go to shoot. Three misses end the run, and a
+      swish wins a ball back. Baskets earn coins for new balls, courts, trails and soundtracks.</p>
+  </article>
+</main>
+
+<footer class="footer">
+  <p>&copy; {{ profile.full_name }}</p>
+</footer>
+{% endblock %}

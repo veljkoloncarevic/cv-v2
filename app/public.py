@@ -231,6 +231,23 @@ def poem(item_id):
     )
 
 
+@bp.route("/games", strict_slashes=False)
+def games():
+    """Browser games. Each one is a standalone HTML file in static/games."""
+    profile = get_profile()
+    if profile is None:
+        abort(500, "Profile row missing — run `flask --app wsgi seed-db`.")
+
+    return render_template(
+        "public/games.html",
+        title=f"{profile['full_name']} | Games",
+        description=f"Browser games made by {profile['full_name']}. Play Pull-Up Jumper, a basketball game.",
+        profile=profile,
+        nav_pages=get_pages(),
+        canonical=current_app.config["SITE_URL"].rstrip("/") + url_for("public.games"),
+    )
+
+
 @bp.route("/uploads/<path:filename>")
 def upload(filename):
     return send_from_directory(
@@ -289,6 +306,12 @@ def sitemap():
             f"    <priority>{'1.0' if not p['slug'] else '0.8'}</priority>\n"
             "  </url>"
         )
+    urls.append(
+        "  <url>\n"
+        f"    <loc>{site_url}{url_for('public.games')}</loc>\n"
+        "    <priority>0.6</priority>\n"
+        "  </url>"
+    )
     for p in get_visible_poems():
         loc = site_url + url_for("public.poem", item_id=p["id"])
         urls.append(

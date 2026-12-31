@@ -1,0 +1,32 @@
+/* Games page. The game itself is a standalone file shown in a frame. */
+.games-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 3vw, 2.25rem) var(--pad-x) 3rem;
+}
+.games-page__title { margin: 0 0 1.25rem; color: var(--navy); font-size: var(--fs-name); }
+.game__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .35rem 1.5rem;
+  margin-bottom: .75rem;
+}
+.game__title { margin: 0; font-size: var(--fs-section); }
+.game__open { color: var(--blue-link); font-size: var(--fs-body); }
+.game__frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 85vh;
+  border: 0;
+  border-radius: 8px;
+  background: #14202b;
+}
+.game__help { max-width: 70ch; margin: .9rem 0 0; color: var(--muted); font-size: var(--fs-body); }
+
+/* Taller on phones, so the in-game shop has room. */
+@media (max-width: 720px) {
+  .game__frame { aspect-ratio: 4 / 5; }
+}
