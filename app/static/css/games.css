@@ -1,20 +1,55 @@
-/* Games page. The game itself is a standalone file shown in a frame. */
+/* Games: the picker (/games) and the page of a single game. Each game is a standalone
+   page shown in a frame. */
 .games-page {
   max-width: 1200px;
   margin: 0 auto;
   padding: clamp(1.25rem, 3vw, 2.25rem) var(--pad-x) 3rem;
 }
-.games-page__title { margin: 0 0 1.25rem; color: var(--navy); font-size: var(--fs-name); }
-.game__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: .35rem 1.5rem;
-  margin-bottom: .75rem;
+.games-page__title { margin: 0 0 1.25rem; color: var(--navy); font-size: var(--fs-name); line-height: 1.2; }
+
+/* picker */
+.games-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.game__title { margin: 0; font-size: var(--fs-section); }
-.game__open { color: var(--blue-link); font-size: var(--fs-body); }
+.gamecard {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.gamecard:hover { border-color: var(--navy); background: #f6f7fc; }
+.gamecard__icon { flex: none; width: 104px; height: 104px; }
+.gamecard__title { display: block; color: var(--navy); font-size: var(--fs-section); font-weight: 700; line-height: 1.25; }
+.gamecard__text { display: block; margin-top: .25rem; color: var(--muted); }
+
+/* one game */
+.game__head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-bottom: 1rem; }
+.game__head .games-page__title { margin: 0; }
+.game__icon { width: 52px; height: 52px; }
+.game__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin-left: auto; }
+.game__full {
+  min-height: 44px;
+  padding: .5rem 1.2rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--blue-btn);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.game__full:hover { filter: brightness(1.12); }
+.game__full[hidden] { display: none; }
 .game__frame {
   display: block;
   width: 100%;
@@ -26,7 +61,11 @@
 }
 .game__help { max-width: 70ch; margin: .9rem 0 0; color: var(--muted); font-size: var(--fs-body); }
 
-/* Taller on phones, so the in-game shop has room. */
 @media (max-width: 720px) {
+  .game__actions { width: 100%; margin-left: 0; }
+  .game__full { flex: 1; }
+}
+/* Upright phones: a taller frame, so the game has room for its text and shop. */
+@media (max-width: 720px) and (orientation: portrait) {
   .game__frame { aspect-ratio: 4 / 5; }
 }

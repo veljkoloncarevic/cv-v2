@@ -21,13 +21,14 @@ app/
   db.py            connection, queries, CLI (init-db / seed-db / create-admin)
   schema.sql       users, profile, pages, sections, section_items
   seed.py          current live-site content as starting data
+  games.py         the list of games on /games; how to add one is at the top
   auth.py          login/logout, @login_required, CSRF
-  public.py        /, /<slug>, /games, /poem/<id>, /uploads/<file>, /favicon.ico, /sitemap.xml
+  public.py        /, /<slug>, /games, /games/<slug>/, /poem/<id>, /uploads/<file>, /favicon.ico, /sitemap.xml
   admin.py         CRUD for profile, pages, sections, items + reordering
   templates/       base.html, public/*, admin/*
   static/css       style.css (public), admin.css
   static/js        site.js (mobile nav toggle only)
-  static/games     standalone browser games, shown in a frame on /games (css/games.css)
+  static/games     one folder per browser game, picked on /games (css/games.css, js/games.js)
   static/icons     favicon.ico, 16/32 px PNGs, apple-touch-icon (the "VL" mark)
 wsgi.py            entry point
 Dockerfile, docker-compose.yml, .env.example

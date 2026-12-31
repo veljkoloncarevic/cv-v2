@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}{{ game.title }} | {{ profile.full_name }}{% endblock %}
+{% block description %}{{ game.tagline }}. {{ game.description }}{% endblock %}
+
+{% set play_url = url_for('public.play_game', slug=game.slug) %}
+{% set icon_url = url_for('static', filename='games/' ~ game.slug ~ '/icon.svg') %}
+
+{% block head_extra %}
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ game.title }}">
+<meta property="og:description" content="{{ game.tagline }}. {{ game.description }}">
+<meta property="og:url" content="{{ canonical }}">
+{% if has_manifest %}
+<meta property="og:image" content="{{ config.SITE_URL.rstrip('/') }}{{ play_url }}icon-512.png">
+<link rel="manifest" href="{{ play_url }}manifest.webmanifest">
+{% endif %}
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/games.css', v=2) }}">
+<script src="{{ url_for('static', filename='js/games.js') }}" defer></script>
+{% endblock %}
+
+{% block body %}
+<a class="skip-link" href="#main">Skip to content</a>
+
+{% set games_active = true %}
+{% include "public/_topbar.html" %}
+
+<main id="main" class="games-page">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ url_for('public.games') }}">All games</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ game.title }}</span>
+  </nav>
+  <div class="game__head">
+    <img class="game__icon" width="52" height="52" alt="" src="{{ icon_url }}">
+    <h1 class="games-page__title">{{ game.title }}</h1>
+    <div class="game__actions">
+      <a href="{{ play_url }}">Open on its own page</a>
+      <button class="game__full" type="button" hidden>Play full screen</button>
+    </div>
+  </div>
+  <iframe class="game__frame" src="{{ play_url }}" title="{{ game.title }}"
+          allow="autoplay; fullscreen"></iframe>
+  <p class="game__help">{{ game.help }}</p>
+</main>
+
+<footer class="footer">
+  <p>&copy; {{ profile.full_name }}</p>
+</footer>
+{% endblock %}

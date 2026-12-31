@@ -10,7 +10,7 @@
 <meta property="og:description" content="{{ description }}">
 <meta property="og:url" content="{{ canonical }}">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/games.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/games.css', v=2) }}">
 {% endblock %}
 
 {% block body %}
@@ -19,19 +19,22 @@
 {% set games_active = true %}
 {% include "public/_topbar.html" %}
 
-{% set game_url = url_for('static', filename='games/pull-up-jumper.html') %}
 <main id="main" class="games-page">
-  <h1 class="games-page__title">Games</h1>
-  <article>
-    <div class="game__head">
-      <h2 class="game__title">Pull-Up Jumper</h2>
-      <a class="game__open" href="{{ game_url }}" target="_blank" rel="noopener">Play in a full window</a>
-    </div>
-    <iframe class="game__frame" src="{{ game_url }}" title="Pull-Up Jumper, a basketball game"
-            allow="autoplay"></iframe>
-    <p class="game__help">Pull the ball back, then let go to shoot. Three misses end the run, and a
-      swish wins a ball back. Baskets earn coins for new balls, courts, trails and soundtracks.</p>
-  </article>
+  <h1 class="games-page__title">Pick a game</h1>
+  <ul class="games-list">
+    {% for game in games %}
+    <li>
+      <a class="gamecard" href="{{ url_for('public.game', slug=game.slug) }}">
+        <img class="gamecard__icon" width="104" height="104" alt=""
+             src="{{ url_for('static', filename='games/' ~ game.slug ~ '/icon.svg') }}">
+        <span>
+          <span class="gamecard__title">{{ game.title }}</span>
+          <span class="gamecard__text">{{ game.description }}</span>
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
 </main>
 
 <footer class="footer">

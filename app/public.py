@@ -14,6 +14,7 @@ from .db import (
     get_poem_neighbours, get_profile, get_visible_poems, group_items,
     last_content_change, split_columns,
 )
+from .games import GAMES, get_game
 
 bp = Blueprint("public", __name__)
 
@@ -233,19 +234,56 @@ def poem(item_id):
 
 @bp.route("/games", strict_slashes=False)
 def games():
-    """Browser games. Each one is a standalone HTML file in static/games."""
+    """The game picker. Games are listed in games.py."""
+    profile = get_profile()
+    if profile is None:
+        abort(500, "Profile row missing — run `flask --app wsgi seed-db`.")
+
+    names = ", ".join(game["title"] for game in GAMES)
+    return render_template(
+        "public/games.html",
+        title=f"{profile['full_name']} | Games",
+        description=f"Free browser games made by {profile['full_name']}: {names}.",
+        games=GAMES,
+        profile=profile,
+        nav_pages=get_pages(),
+        canonical=current_app.config["SITE_URL"].rstrip("/") + url_for("public.games"),
+    )
+
+
+@bp.route("/games/<slug>/")
+def game(slug):
+    """One game, shown in a frame."""
+    chosen = get_game(slug)
+    if chosen is None:
+        abort(404)
     profile = get_profile()
     if profile is None:
         abort(500, "Profile row missing — run `flask --app wsgi seed-db`.")
 
     return render_template(
-        "public/games.html",
-        title=f"{profile['full_name']} | Games",
-        description=f"Browser games made by {profile['full_name']}. Play Pull-Up Jumper, a basketball game.",
+        "public/game.html",
+        game=chosen,
+        has_manifest=os.path.exists(os.path.join(_game_dir(slug), "manifest.webmanifest")),
         profile=profile,
         nav_pages=get_pages(),
-        canonical=current_app.config["SITE_URL"].rstrip("/") + url_for("public.games"),
+        canonical=current_app.config["SITE_URL"].rstrip("/") + url_for("public.game", slug=slug),
     )
+
+
+@bp.route("/games/<slug>/play/")
+@bp.route("/games/<slug>/play/<path:filename>")
+def play_game(slug, filename="index.html"):
+    """The game's own files. Phones install the game from here, so it needs to sit
+    under /games/<slug>/, the scope in its web app manifest."""
+    if get_game(slug) is None:
+        abort(404)
+    mimetype = "application/manifest+json" if filename.endswith(".webmanifest") else None
+    return send_from_directory(_game_dir(slug), filename, mimetype=mimetype)
+
+
+def _game_dir(slug):
+    return os.path.join(current_app.static_folder, "games", slug)
 
 
 @bp.route("/uploads/<path:filename>")
@@ -306,12 +344,14 @@ def sitemap():
             f"    <priority>{'1.0' if not p['slug'] else '0.8'}</priority>\n"
             "  </url>"
         )
-    urls.append(
-        "  <url>\n"
-        f"    <loc>{site_url}{url_for('public.games')}</loc>\n"
-        "    <priority>0.6</priority>\n"
-        "  </url>"
-    )
+    game_urls = [url_for("public.games")] + [url_for("public.game", slug=g["slug"]) for g in GAMES]
+    for path in game_urls:
+        urls.append(
+            "  <url>\n"
+            f"    <loc>{site_url}{path}</loc>\n"
+            "    <priority>0.6</priority>\n"
+            "  </url>"
+        )
     for p in get_visible_poems():
         loc = site_url + url_for("public.poem", item_id=p["id"])
         urls.append(
