@@ -146,8 +146,9 @@ const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 const canvas = document.getElementById('game');
 let ctx = canvas.getContext('2d'); // swapped briefly to draw shop pictures
 const stage = document.getElementById('stage');
-let view = 1;
+let view = 1, sized = '';
 function resize() {
+  sized = innerWidth + 'x' + innerHeight;
   const dpr = window.devicePixelRatio || 1;
   view = Math.min(innerWidth / W, innerHeight / H);
   canvas.style.width = W * view + 'px';
@@ -1057,6 +1058,7 @@ updateShopButton();
 // ---------- Main loop ----------
 let last = performance.now(), pending = 0;
 function frame(now) {
+  if (sized !== innerWidth + 'x' + innerHeight) resize();  // resize events can be missed inside a frame
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   if (shop.open) {
