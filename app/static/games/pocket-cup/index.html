@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pocket Cup</title>
+<meta name="theme-color" content="#101623">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="/static/games/shared/puzzle.css?v=2">
+<style>
+  :root { --page: #101623; --text: #f6f7fa; --panel: #26304a; --hover: #384568; --sheet: #182036; --accent: #ffe14a; --on-accent: #1d1800; --focus: #fff6c8; --glass: #0a0f1ce0; }
+  body { touch-action: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .top { position: fixed; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px; pointer-events: none; }
+  .top > * { pointer-events: auto; }
+  .group { display: flex; align-items: center; min-height: 48px; border-radius: 14px; background: var(--glass); }
+  .group button { min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: none; font-size: 17px; }
+  .group button:hover { background: var(--hover); }
+  .tools .tool { width: 44px; padding: 0; }
+  .tools .tool:nth-child(2), .tools .tool:nth-child(4), .tools .tool:nth-child(5) { display: none; }   /* one look, and its music comes later */
+  .score { gap: 10px; padding: 0 14px; font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .score b { font-size: 28px; }
+  .score time { min-width: 44px; color: #ffe14a; text-align: right; }
+  .flag { display: inline-block; width: 30px; height: 20px; border-radius: 3px; box-shadow: 0 0 0 1px #0008, 0 0 0 2px #fff5; vertical-align: -3px; }
+  #map { position: fixed; z-index: 1; left: 50%; bottom: 12px; width: 150px; height: 95px; margin-left: -75px; border-radius: 8px; opacity: .92; pointer-events: none; }
+  body.touch #map { bottom: auto; top: calc(62px + env(safe-area-inset-top)); width: 126px; height: 80px; margin-left: -63px; }
+  .call { position: fixed; left: 50%; top: 19%; z-index: 3; transform: translate(-50%, 0) scale(.8); max-width: 94vw; padding: 6px 24px; border-radius: 12px; background: var(--glass); color: #fff;
+    font-size: clamp(28px, 8vmin, 56px); line-height: 1.15; font-weight: 800; text-align: center; white-space: nowrap; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; }
+  .call small { display: block; font-size: max(.42em, 17px); font-weight: 600; }
+  .call--on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .call--good { background: #ffe14a; color: #1d1800; }
+  .call--small { font-size: 24px; }
+  body.touch .call { top: 158px; }
+  .pad { position: fixed; z-index: 2; right: calc(12px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 222px; height: 178px; pointer-events: none; }
+  .pad button { position: absolute; display: grid; place-items: center; width: 112px; height: 112px; border: 4px solid; border-radius: 50%; background: #0a0f1cb8; color: #fff; font-size: 19px; font-weight: 800; pointer-events: auto; touch-action: none; }
+  .pad button.on { background: #fff; color: #111; }
+  #a { left: 0; bottom: 0; border-color: #fff; } #b { right: 0; top: 0; border-color: #ffe14a; }
+  .stick { position: fixed; z-index: 2; width: 132px; height: 132px; margin: -66px 0 0 -66px; border: 3px solid #ffffff90; border-radius: 50%; background: #0a0f1c70; pointer-events: none; }
+  .stick i { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: #ffffffd8; }
+  .stick--rest { left: 84px; bottom: 30px; margin: 0 0 0 -66px; opacity: .6; }
+  .keys { position: fixed; z-index: 1; left: 12px; bottom: 12px; display: grid; gap: 5px; padding: 8px 14px; border-radius: 14px; background: var(--glass); font-size: 16px; }
+  .keys b { display: inline-block; min-width: 26px; padding: 0 7px; border-radius: 6px; background: #fff; color: #14161c; text-align: center; }
+  body:not(.touch) .stick, body:not(.touch) .pad, body.touch .keys { display: none; }
+  .dialog { font-size: 18px; } .dialog p { white-space: pre-line; }
+  .setup { width: min(640px, 96vw); padding: 0 18px 0; }
+  .setup h2 { padding-top: 18px; font-size: 30px; } .setup h3 { margin: 14px 0 6px; font-size: 18px; }
+  .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 6px; }
+  .teams button, .picks button { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 10px; border: 3px solid transparent; border-radius: 10px; background: var(--panel); font-size: 16px; text-align: left; }
+  .picks { display: flex; flex-wrap: wrap; gap: 6px; } .picks button { padding: 0 16px; }
+  .teams button:hover, .picks button:hover { background: var(--hover); }
+  .teams button[aria-pressed="true"], .picks button[aria-pressed="true"] { border-color: var(--accent); background: #3c4a74; }
+  .setup__go { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; margin: 14px -18px 0; padding: 12px 18px; background: var(--sheet); box-shadow: 0 -8px 14px var(--sheet); }
+  .setup__go .button { min-height: 54px; flex: 1; font-size: 20px; }
+  .table { width: 100%; border-collapse: collapse; font-size: 18px; } .table td { padding: 5px 0; text-align: center; } .table td:nth-child(2) { font-weight: 400; } .table td:nth-child(odd) { width: 25%; font-size: 21px; }
+  .toast { font-size: 18px; top: 72px; width: max-content; }
+  @media (max-width: 480px) { .score { gap: 7px; padding: 0 10px; font-size: 17px; } .score b { font-size: 23px; } .score time { min-width: 32px; } .flag { width: 24px; height: 16px; } .group button { padding: 0 11px; } .tools .tool { width: 40px; } .score span { display: none; } .pad { width: 200px; height: 166px; } .pad button { width: 102px; height: 102px; font-size: 18px; } }
+  @media (max-height: 420px) { .pad { transform: scale(.88); transform-origin: right bottom; } body.touch #map { top: auto; bottom: 8px; width: 110px; height: 70px; margin-left: -55px; } body.touch .call { top: 62px; } .keys { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A football pitch seen from above"></canvas>
+<header class="top">
+  <div class="group"><button id="menu" type="button">Menu</button></div>
+  <div class="group score" id="score"></div>
+  <div class="group tools" id="tools"></div>
+</header>
+<canvas id="map" width="300" height="190" aria-hidden="true"></canvas>
+<div class="call" id="call" role="status"></div>
+<div class="stick stick--rest" id="stick"><i></i></div>
+<div class="pad" id="pad"><button id="a" type="button">PASS</button><button id="b" type="button">SHOOT</button></div>
+<div class="keys" id="keys"><span><b>Arrows</b> move</span><span><b>X</b> <i id="key-a" style="font-style:normal">pass</i></span><span><b>C</b> <i id="key-b" style="font-style:normal">shoot, hold for power</i></span></div>
+<script src="/static/games/shared/puzzle.js?v=3"></script>
+<script src="match.js?v=1"></script>
+<script src="teams.js?v=1"></script>
+<script src="draw.js?v=1"></script>
+<script>
+const NAME = 'pocket-cup', $ = id => document.getElementById(id);
+const setup = { you: 'SRB', foe: 'BRA', level: 0, minutes: 2, look: 'Colour', calm: false, zoom: 'Normal', ...Puzzle.load(`${NAME}-setup`, {}) };
+const save = () => Puzzle.store(`${NAME}-setup`, setup), country = code => TEAMS.find(t => t.code === code) || TEAMS[0];
+const ZOOMS = { Wide: 0.8, Normal: 1, Close: 1.35 }, PAY = [6, 12, 20];
+
+// ---------- Sounds, all made here ----------
+let hiss = null, out = null, crowd = null, roar = 0.1;
+function room() {
+  const ac = Puzzle.audio;
+  if (!ac) return null;
+  if (!out) {
+    Puzzle.player?.bus.disconnect();                                            // football tunes come with the shop; lofi does not belong here
+    out = ac.createDynamicsCompressor(); out.connect(ac.destination);
+    hiss = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), hum = ac.createBiquadFilter();
+    crowd = ac.createGain(); crowd.gain.value = 0;
+    s.buffer = hiss; s.loop = true; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = 0.7; hum.type = 'lowpass'; hum.frequency.value = 1500;
+    s.connect(f).connect(hum).connect(crowd).connect(out); s.start();
+  }
+  return Puzzle.load('puzzle-sound', true) ? ac : null;
+}
+function tone(from, to, length, volume, type = 'square', wait = 0) {
+  const ac = room();
+  if (!ac) return;
+  const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+  g.gain.setValueAtTime(volume, t); g.gain.setValueAtTime(volume, t + length * 0.6); g.gain.exponentialRampToValueAtTime(0.0005, t + length);
+  o.connect(g).connect(out); o.start(t); o.stop(t + length);
+}
+function rush(freq, length, volume) {
+  const ac = room();
+  if (!ac) return;
+  const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = hiss; f.type = 'bandpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.0005, t + length);
+  s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 2, length);
+}
+const whistle = (...times) => { let at = 0; for (const l of times) { tone(2350, 2300, l, 0.07, 'square', at); tone(2480, 2440, l, 0.05, 'square', at); at += l + 0.09; } };
+const SOUNDS = {
+  kick: v => { tone(190, 70, 0.07, 0.16 + v * 0.18, 'triangle'); rush(1100, 0.04, 0.12 + v * 0.2); },
+  tackle: () => { rush(420, 0.14, 0.4); tone(120, 60, 0.09, 0.3, 'triangle'); }, post: () => { tone(880, 860, 0.35, 0.16, 'triangle'); tone(1330, 1310, 0.25, 0.08, 'triangle'); },
+  save: () => { rush(700, 0.1, 0.4); }, bounce: v => tone(130, 70, 0.06, Math.min(0.25, v * 0.03), 'triangle'),
+  goal: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, i === 5 ? 0.4 : 0.11, 0.1, 'square', i * 0.11)), sad: () => [392, 330, 262].forEach((f, i) => tone(f, f, 0.18, 0.08, 'square', i * 0.17)),
+  charge: () => {}, click: () => tone(660, 880, 0.05, 0.06),
+};
+
+// ---------- The match ----------
+const art = Draw.start($('view')), map = $('map').getContext('2d');
+let m = null, sides = [], kits = [], paused = true, callTimer = 0;
+function call(text, small = '', kind = '', long = 1300) {
+  const c = $('call');
+  c.className = `call call--on ${kind ? `call--${kind}` : ''}`;
+  c.textContent = text;
+  if (small) { const s = document.createElement('small'); s.textContent = small; c.append(s); }
+  clearTimeout(callTimer); callTimer = setTimeout(() => c.classList.remove('call--on'), long);
+}
+function onEvent(what, d) {
+  if (what === 'pass') SOUNDS.kick(0.3);
+  if (what === 'shot') { SOUNDS.kick(1); roar = Math.max(roar, 0.5); Puzzle.buzz(15); }
+  if (what === 'header') SOUNDS.kick(0.4);
+  if (what === 'tackle') SOUNDS.tackle();
+  if (what === 'bounce') SOUNDS.bounce(d.hard);
+  if (what === 'post') { SOUNDS.post(); roar = 0.8; call('Off the post!', '', 'small'); }
+  if (what === 'save') { SOUNDS.save(); roar = Math.max(roar, 0.55); if (!d.held) call('Saved!', '', 'small', 800); }
+  if (what === 'foul') { whistle(0.3); call(d.pen ? 'Penalty!' : 'Foul!', `Free ${d.pen ? 'shot' : 'kick'} for ${sides[1 - d.p.t].name}`, d.p.t ? 'good' : '', 1800); Puzzle.buzz(40); }
+  if (what === 'out' && d.wide) roar = Math.max(roar, 0.4);
+  if (what === 'set') {
+    if (d.kind === 'kickoff') setTimeout(() => whistle(0.28), 300);
+    const t = { throw: 'Throw-in', corner: 'Corner', goalkick: 'Goal kick' }[d.kind];
+    if (t) { whistle(0.12); call(t, sides[d.t].name, 'small', 1000); }
+  }
+  if (what === 'goal') {
+    roar = 1; art.throwSparks(d.t ? 1 : 59, 19);
+    const yours = d.t === 0;
+    call('GOAL!', `${sides[d.t].name}${d.own ? ', own goal' : ''}   ${m.score[0]} - ${m.score[1]}`, yours ? 'good' : '', 2800);
+    if (yours) SOUNDS.goal(); else SOUNDS.sad();
+    Puzzle.buzz(yours ? [60, 40, 120] : 60); show();
+  }
+  if (what === 'half') { whistle(0.2, 0.5); call('Half-time', `${m.score[0]} - ${m.score[1]}`, '', 3200); }
+  if (what === 'end') { whistle(0.2, 0.2, 0.7); setTimeout(finish, 1300); }
+}
+function dress() {
+  // one side always wears light shirts and the other dark: you get your usual shirt, the others change if they have to
+  const [a, b] = sides, dark = a.usual === 'dark';
+  kits = [Draw.kitOf(dark ? a.dark : a.light, dark), Draw.kitOf(dark ? b.light : b.dark, !dark)];
+  art.dress(kits, { mono: setup.look === 'Pocket', calm: setup.calm, seeds: sides.map(t => TEAMS.indexOf(t)) });
+}
+function begin() {
+  sides = [country(setup.you), country(setup.foe)];
+  dress(); art.cut();
+  m = Match.create(onEvent, { level: setup.level, seconds: setup.minutes * 60 });
+  paused = false; roar = 0.3; letGoAll(); show();
+  call(`${sides[0].name} - ${sides[1].name}`, `You play to the right  ▶`, '', 2400);
+}
+async function finish() {
+  paused = true;
+  const [a, b] = m.score, s = m.stats, pay = (a > b ? PAY[setup.level] : a === b ? Math.round(PAY[setup.level] / 3) : 1) + Math.min(5, a), all = s[0].have + s[1].have || 1, have = Math.round(s[0].have / all * 100);
+  Puzzle.earn(pay);
+  if (a > b) Puzzle.confetti();
+  const d = document.createElement('dialog');
+  d.className = 'dialog'; d.setAttribute('aria-label', 'Full time');
+  const row = (x, label, y) => `<tr><td>${x}</td><td>${label}</td><td>${y}</td></tr>`;
+  d.innerHTML = `<h2>${a > b ? 'You win!' : a === b ? 'A draw' : `${sides[1].name} win`}</h2><table class="table">${row(a, `<b>${sides[0].name} - ${sides[1].name}</b>`, b)}${row(s[0].shots, 'Shots', s[1].shots)}${row(s[0].on, 'On target', s[1].on)}${row(s[0].tackles, 'Tackles', s[1].tackles)}${row(`${have}%`, 'Ball', `${100 - have}%`)}</table><p>+${pay} coin${pay === 1 ? '' : 's'}</p><div class="dialog__buttons"><button class="button" type="button">Play again</button><button class="button button--quiet" type="button">Menu</button></div>`;
+  let again = false;
+  d.querySelector('.button').onclick = () => { again = true; d.close(); };
+  d.querySelector('.button--quiet').onclick = () => d.close();
+  d.addEventListener('close', () => { d.remove(); if (again) begin(); else menu(); });
+  document.body.append(d); d.showModal();
+}
+function show() {
+  if (!sides.length) return;
+  const flag = t => `<i class="flag" style="background:${flagCss(t)}"></i>`, minute = Math.min(45, Math.floor(m.time / m.seconds * 45)) + (m.half - 1) * 45;
+  $('score').innerHTML = `${flag(sides[0])}<span>${sides[0].code}</span><b>${m.score[0]} - ${m.score[1]}</b><span>${sides[1].code}</span>${flag(sides[1])}<time>${minute}'</time>`;
+  $('score').setAttribute('aria-label', `${sides[0].name} ${m.score[0]}, ${sides[1].name} ${m.score[1]}, minute ${minute}`);
+}
+
+// ---------- Menu ----------
+function menu() {
+  if (document.querySelector('dialog[open]')) return;
+  paused = true; letGoAll();
+  const going = m.human && m.phase !== 'end' && m.clock > 0.1, d = document.createElement('dialog');
+  d.className = 'dialog setup'; d.setAttribute('aria-label', 'Pocket Cup menu');
+  d.innerHTML = `<h2>Pocket Cup</h2><h3>Your team</h3><div class="teams" data-k="you"></div><h3>Play against</h3><div class="teams" data-k="foe"></div>
+    <h3>Difficulty</h3><div class="picks" data-k="level"></div><h3>Minutes in each half</h3><div class="picks" data-k="minutes"></div><h3>Look</h3><div class="picks" data-k="look"></div>
+    <h3>Grass</h3><div class="picks" data-k="calm"></div><h3>View</h3><div class="picks" data-k="zoom"></div><div class="setup__go"></div>`;
+  const before = JSON.stringify([setup.you, setup.foe, setup.level, setup.minutes]), fresh = () => JSON.stringify([setup.you, setup.foe, setup.level, setup.minutes]) !== before;
+  const options = { you: TEAMS.map(t => [t.code, t]), foe: TEAMS.map(t => [t.code, t]), level: Match.LEVELS.map((l, i) => [i, l.name]), minutes: [1, 2, 3, 5].map(n => [n, String(n)]), look: [['Colour', '8-bit colour'], ['Pocket', 'Pocket phone']], calm: [[false, 'Striped'], [true, 'Calm, no stripes']], zoom: Object.keys(ZOOMS).map(z => [z, z]) };
+  function paint() {
+    for (const [k, list] of Object.entries(options)) d.querySelectorAll(`[data-k="${k}"] button`).forEach((b, i) => b.setAttribute('aria-pressed', setup[k] === list[i][0]));
+    const go = d.querySelector('.setup__go'); go.textContent = '';
+    const add = (label, quiet, act) => { const b = document.createElement('button'); b.type = 'button'; b.className = `button ${quiet ? 'button--quiet' : ''}`; b.textContent = label; b.onclick = act; go.append(b); };
+    if (going && !fresh()) add('Continue', false, () => d.close());
+    add(going && !fresh() ? 'New match' : 'Kick off', going && !fresh(), () => { d.fresh = true; d.close(); });
+  }
+  for (const [k, list] of Object.entries(options)) for (const [value, label] of list) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (label.flag) { const f = document.createElement('i'); f.className = 'flag'; f.style.background = flagCss(label); b.append(f, label.name); } else b.textContent = label;
+    b.onclick = () => {
+      if (k === 'you' && value === setup.foe) setup.foe = setup.you;
+      if (k === 'foe' && value === setup.you) setup.you = setup.foe;
+      setup[k] = value; save(); SOUNDS.click(); paint();
+      if (sides.length && (k === 'look' || k === 'calm')) dress();
+    };
+    d.querySelector(`[data-k="${k}"]`).append(b);
+  }
+  paint();
+  d.addEventListener('close', () => { d.remove(); if (d.fresh || !going) begin(); else { paused = false; letGoAll(); } });
+  document.body.append(d); d.showModal(); d.scrollTop = 0;
+}
+$('menu').onclick = () => { $('menu').blur(); menu(); };
+
+// ---------- Controls ----------
+const keys = new Set(), pad = { a: false, b: false }, stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 };
+let touch = null, menuBefore = false;
+const useTouch = on => { if (touch === on) return; touch = on; document.body.classList.toggle('touch', on); };
+useTouch(matchMedia('(pointer: coarse)').matches);
+const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', x: 'a', j: 'a', ' ': 'a', c: 'b', k: 'b', Enter: 'b' };
+const PHONE = { Numpad4: 'left', Numpad6: 'right', Numpad8: 'up', Numpad2: 'down', Numpad5: 'a', Numpad0: 'b', Numpad1: 'down left', Numpad3: 'down right', Numpad7: 'up left', Numpad9: 'up right' };   // like on the old phone
+const keyNames = e => (PHONE[e.code] || KEYS[e.key] || KEYS[e.key.toLowerCase()] || '').split(' ').filter(Boolean);
+addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { e.preventDefault(); return menu(); }
+  const k = keyNames(e);
+  if (!k.length) return;
+  e.preventDefault();
+  if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
+  useTouch(false);
+  k.forEach(n => keys.add(n));
+});
+addEventListener('keyup', e => keyNames(e).forEach(n => keys.delete(n)));
+function letGoAll() { keys.clear(); pad.a = pad.b = false; stick.id = null; stick.x = stick.y = 0; document.querySelectorAll('.pad .on').forEach(b => b.classList.remove('on')); placeStick(); }
+addEventListener('blur', letGoAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden && m && !paused && m.phase !== 'end') menu(); });
+for (const id of ['a', 'b']) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} b.classList.add('on'); pad[id] = true; });
+  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { b.classList.remove('on'); pad[id] = false; });
+}
+function placeStick() {
+  const s = $('stick');
+  s.classList.toggle('stick--rest', stick.id === null);
+  s.style.left = stick.id === null ? '' : `${stick.cx}px`; s.style.top = stick.id === null ? '' : `${stick.cy}px`;
+  s.firstElementChild.style.transform = `translate(${stick.x * 46}px, ${stick.y * 46}px)`;
+}
+$('view').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (e.pointerType === 'mouse' && !touch) return;
+  useTouch(true);
+  if (stick.id !== null || e.clientX > innerWidth * 0.55) return;
+  try { $('view').setPointerCapture(e.pointerId); } catch {}
+  Object.assign(stick, { id: e.pointerId, cx: e.clientX, cy: e.clientY, x: 0, y: 0 }); placeStick();
+});
+$('view').addEventListener('pointermove', e => {
+  if (e.pointerId !== stick.id) return;
+  const dx = (e.clientX - stick.cx) / 42, dy = (e.clientY - stick.cy) / 42, l = Math.max(1, Math.hypot(dx, dy));
+  stick.x = dx / l; stick.y = dy / l; placeStick();
+});
+for (const t of ['pointerup', 'pointercancel']) $('view').addEventListener(t, e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; placeStick(); } });
+const held = { a: false, b: false }, tapped = { a: false, b: false };            // a tap shorter than one picture still counts
+addEventListener('keydown', e => { if (!e.repeat) for (const n of keyNames(e)) if (n in tapped) tapped[n] = true; });
+for (const id of ['a', 'b']) $(id).addEventListener('pointerdown', () => { tapped[id] = true; });
+function readInput() {
+  let x = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0), y = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0), a = keys.has('a') || pad.a || tapped.a, b = keys.has('b') || pad.b || tapped.b;
+  tapped.a = tapped.b = false;
+  if (Math.hypot(stick.x, stick.y) > 0.2) { x = stick.x; y = stick.y; }
+  const c = [...(navigator.getGamepads?.() || [])].find(Boolean);               // a game controller: left stick, A passes, B or X shoots, Start is the menu
+  if (c) {
+    const on = i => !!c.buttons[i]?.pressed;
+    if (Math.hypot(c.axes[0], c.axes[1]) > 0.25) { x = c.axes[0]; y = c.axes[1]; }
+    x += (on(15) ? 1 : 0) - (on(14) ? 1 : 0); y += (on(13) ? 1 : 0) - (on(12) ? 1 : 0);
+    a ||= on(0); b ||= on(1) || on(2);
+    if (on(9) && !menuBefore) setTimeout(menu); menuBefore = on(9);
+  }
+  return { x, y, a, b };
+}
+
+// ---------- Every picture ----------
+const canvas = $('view');
+let before = 0, labels = '', minute = -1;
+function zoomNow() {
+  const d = canvas.width / innerWidth, small = Math.min(innerWidth, innerHeight), css = Match.clamp(small / 230, 1.8, 5) * ZOOMS[setup.zoom];
+  return Math.max(1, Math.round(css * d));                                      // whole numbers keep the squares sharp
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - before) / 1000 || 0.016);
+  before = now;
+  if (m) tick(dt);
+}
+function tick(dt) {
+  const r = devicePixelRatio || 1, w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; art.cut(); }
+  const input = readInput(), stop = m.human && (paused || !!document.querySelector('dialog[open]'));
+  if (!stop) { const n = Math.max(1, Math.round(dt * 120)); for (let i = 0; i < n; i++) m.step(dt / n, input); }
+  const tall = innerHeight > innerWidth;
+  art.render(m, stop ? 0 : dt, { zoom: zoomNow(), lift: touch && tall ? 78 * r : 0, top: 58 * r });
+  drawMap();
+  if (m.phase === 'end' || !m.human) return;
+  const now = Math.floor(m.time / m.seconds * 45) + m.half * 100;
+  if (now !== minute) { minute = now; show(); }
+  const s = m.sel, mine = m.owner === s || m.target === s && !m.owner || m.set?.taker === s, set = m.set?.kind;
+  const text = s.gk ? 'THROW|KICK' : set === 'penalty' && mine ? 'AIM|SHOOT' : set === 'corner' && mine ? 'PASS|CROSS' : mine ? 'PASS|SHOOT' : 'SWITCH|TACKLE';
+  if (text !== labels) {
+    labels = text;
+    const [a, b] = text.split('|');
+    $('a').textContent = a; $('b').textContent = b; $('key-a').textContent = a.toLowerCase(); $('key-b').textContent = b === 'SHOOT' ? 'shoot, hold for power' : b.toLowerCase();
+  }
+  if (crowd) {
+    const danger = Math.max(0, 1 - Math.min(m.ball.x, 60 - m.ball.x) / 18) * 0.22;
+    roar += (0.1 + danger - roar) * (1 - Math.exp(-dt * 0.9));
+    crowd.gain.value = Puzzle.load('puzzle-sound', true) && !stop ? roar * 0.55 : 0;
+  }
+}
+function drawMap() {                                                            // the whole pitch, small
+  const mono = setup.look === 'Pocket', ink = mono ? Draw.MONO.ink : '#fff', X = x => 10 + x * 4.66, Y = y => 8 + y * 4.58;
+  map.fillStyle = mono ? Draw.MONO.page : '#0a1a10e0'; map.clearRect(0, 0, 300, 190); map.fillRect(0, 0, 300, 190);
+  map.strokeStyle = mono ? ink : '#ffffff90'; map.lineWidth = 2; map.strokeRect(10, 8, 280, 174); map.beginPath(); map.moveTo(150, 8); map.lineTo(150, 182); map.stroke();
+  map.strokeRect(10, 50, 50, 90); map.strokeRect(240, 50, 50, 90);
+  for (const p of m.players) {
+    const light = !kits[p.t].dark, x = X(p.x), y = Y(p.y), big = p === m.sel ? 9 : 6;
+    map.fillStyle = mono ? (light ? Draw.MONO.page : ink) : light ? '#fff' : '#000'; map.strokeStyle = mono ? ink : p === m.sel ? '#ffe14a' : light ? '#000' : '#fff'; map.lineWidth = p === m.sel ? 4 : 2.5;
+    map.beginPath(); if (p.t) map.rect(x - big + 1, y - big + 1, big * 2 - 2, big * 2 - 2); else map.arc(x, y, big, 0, 7); map.fill(); map.stroke();   // you are circles, they are squares
+  }
+  map.fillStyle = mono ? ink : '#ffe14a'; map.strokeStyle = mono ? Draw.MONO.page : '#000'; map.lineWidth = 2.5; map.beginPath(); map.arc(X(m.ball.x), Y(m.ball.y), 5.5, 0, 7); map.fill(); map.stroke();
+}
+Puzzle.toolbar($('tools'), { help: async () => {
+  const was = paused; paused = true; letGoAll();
+  await Puzzle.ask({ title: 'How to play', text: [
+    'You play to the right, with the yellow arrow over your player. Whoever gets the ball is the one you move.',
+    'With the ball: Pass goes to the teammate you are facing. If nobody is there, it rolls forward for anyone to chase. Hold Shoot for more power, and point up or down to pick a corner. Too much power goes over the bar.',
+    'Without the ball: Switch picks another player. Tackle takes the ball when you are close, and is a slide when you are running. Sliding into a player instead of the ball is a foul.',
+    'Let go of the stick and your player runs to a loose ball alone.',
+    'Keyboard: arrows or WASD, X or Space to pass, C or Enter to shoot, P to pause. The number pad works like the old phone: 2, 4, 6 and 8 move, 5 passes, 0 shoots.\nA game controller works too: A passes, B shoots.'], buttons: [['Got it', true]] });
+  paused = was; letGoAll();
+} });
+sides = [country(setup.you), country(setup.foe)];
+dress();
+m = Match.create(() => {}, { human: false, skills: [Match.LEVELS[1], Match.LEVELS[1]], seconds: 9999 });      // two computers play behind the menu
+show();
+menu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

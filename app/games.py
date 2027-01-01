@@ -77,6 +77,16 @@ GAMES = [
         "help": "Hold to jump and let go at the top for a perfect shot. Run at the basket for a layup, or with turbo "
                 "for a dunk. Works with touch, a keyboard or a game controller. Coins buy jerseys, shoes, balls and courts.",
     },
+    {
+        "slug": "pocket-cup",
+        "icon": "icon.webp",
+        "tall": True,
+        "title": "Pocket Cup",
+        "tagline": "Small football from an old phone",
+        "description": "Quick 8-bit football: pass, shoot and tackle, with sixteen countries to pick from.",
+        "help": "Pass to the teammate you are facing, hold to shoot harder, and tackle to win the ball back. "
+                "Works with touch, a keyboard or a game controller.",
+    },
 ]
 
 
