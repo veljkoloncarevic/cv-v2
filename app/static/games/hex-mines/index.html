@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hex Mines</title>
+<meta name="theme-color" content="#141a24">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="/static/games/shared/puzzle.css?v=1">
+<style>
+  :root {
+    --page: #e4ecf2; --text: #16202b; --panel: #ffffff; --hover: #cfdde8; --sheet: #ffffff;
+    --accent: #1f5f86; --on-accent: #ffffff; --focus: #1f5f86; --cover: #10161f;
+    --field: radial-gradient(#253246, #0e131b);
+  }
+  :root[data-theme="dark"] {
+    --page: #0a0e14; --text: #eaf3fb; --panel: #222d3b; --hover: #34465a; --sheet: #18212d;
+    --accent: #8fd0f5; --on-accent: #0b2030; --focus: #c9eaff;
+  }
+  /* Fields from the shop. They stay dark, so closed tiles stand out. */
+  :root[data-field="forest"] { --field: radial-gradient(#1d4a34, #08170f); }
+  :root[data-field="violet"] { --field: radial-gradient(#45306b, #140c22); }
+  :root[data-field="honey"] { --field: linear-gradient(#0005, #0005), url(/static/games/hex-mines/art/honey.webp) center / cover; }
+  :root[data-field="reef"] { --field: linear-gradient(#0005, #0005), url(/static/games/hex-mines/art/reef.webp) center / cover; }
+  :root[data-field="lava"] { --field: linear-gradient(#0005, #0005), url(/static/games/hex-mines/art/lava.webp) center / cover; }
+
+  .app { --board: min(100vw - 20px, 620px); align-content: stretch; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 7px; padding: 6px 0 10px; }
+  .modes button { font-size: 16px; padding: 0 2px; }
+  .stats { min-height: 44px; font-size: 15px; }
+  .purse { white-space: nowrap; }
+  .clock { font-size: 18px; }
+  .board-wrap { height: auto; min-height: 0; border-radius: 16px; overflow: hidden; background: var(--field); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer; }
+  canvas:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .cover { color: #fff; }
+  .actions { grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .controls .action { flex-direction: column; gap: 0; min-height: 48px; padding: 0; font-size: 15px; line-height: 1.15; }
+  .dialog { font-size: 18px; }
+  .dialog p { white-space: pre-line; }
+  .shop h3 { font-size: 18px; }
+  .item, .item small { font-size: 16px; }
+  .toast { width: max-content; font-size: 17px; }
+  .number { display: grid; grid-template-columns: 1fr 48px 84px 48px; align-items: center; gap: 6px; margin: 10px 0; }
+  .number button { height: 48px; border: 0; border-radius: 12px; background: var(--hover); font-size: 24px; line-height: 1; }
+  .number input { width: 100%; height: 48px; border: 2px solid var(--accent); border-radius: 12px; background: var(--page); color: var(--text); font: inherit; font-size: 22px;
+    text-align: center; user-select: text; -webkit-user-select: text; appearance: textfield; -moz-appearance: textfield; }
+  .number input::-webkit-inner-spin-button { display: none; }
+  @media (min-aspect-ratio: 11/10) {
+    .app { --board: min(62vw, 100vw - 370px); grid-template-columns: var(--board) minmax(280px, 340px); grid-template-rows: 1fr auto auto auto auto 1fr; column-gap: 20px; padding: 10px; }
+    .board-wrap { align-self: stretch; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="bar"><h1>Hex Mines</h1><div id="tools" style="display:flex"></div></header>
+  <section class="info">
+    <div class="modes" id="modes" role="group" aria-label="Difficulty"></div>
+  </section>
+  <section class="stats">
+    <button class="purse" id="shop" type="button"></button>
+    <span>Mines<br><span id="left"></span></span><span>Best<br><span id="best"></span></span><span><span id="goalname"></span><br><span id="goal"></span></span>
+    <button class="clock" id="clock" type="button"></button>
+  </section>
+  <div class="board-wrap">
+    <canvas id="view" tabindex="0" role="application" aria-label="Minefield. Arrow keys move, Enter opens, F flags."></canvas>
+    <button class="cover" id="cover" type="button" hidden>Paused. Tap to continue</button>
+  </div>
+  <section class="controls">
+    <div class="actions">
+      <button class="action" id="flagging" type="button"></button>
+      <button class="action" id="hint" type="button"></button>
+      <button class="action" id="fit" type="button"></button>
+      <button class="action" id="size" type="button"></button>
+      <button class="action" id="fresh" type="button"></button>
+    </div>
+  </section>
+  <div class="sr" id="said" role="status"></div>
+</main>
+<script src="/static/games/shared/puzzle.js?v=2"></script>
+<script>
+// ---------- Board: tiles are numbered row by row, and every odd row sits half a tile to the right ----------
+function neighbours(cols, rows) {
+  return Array.from({ length: cols * rows }, (_, i) => {
+    const x = i % cols, y = Math.floor(i / cols), side = y % 2 ? 0 : -1;
+    return [[x - 1, y], [x + 1, y], [x + side, y - 1], [x + side + 1, y - 1], [x + side, y + 1], [x + side + 1, y + 1]]
+      .filter(([a, b]) => a >= 0 && a < cols && b >= 0 && b < rows).map(([a, b]) => b * cols + a);
+  });
+}
+const countsFor = (near, mine) => near.map((list, i) => mine[i] ? -1 : list.filter(j => mine[j]).length);
+// What the open numbers prove. known: 0 unknown, 1 open, 2 certainly a mine. Returns tiles that must be safe or mines.
+function proven(near, count, known, mines) {
+  const safe = new Set(), bad = new Set(), rules = new Map();
+  known.forEach((k, i) => {
+    if (k !== 1 || !count[i]) return;
+    const open = near[i].filter(j => !known[j]);
+    if (open.length) rules.set(i, [open, count[i] - near[i].filter(j => known[j] === 2).length]);
+  });
+  for (const [open, need] of rules.values()) {                 // one number on its own
+    if (need === 0) open.forEach(j => safe.add(j));
+    else if (need === open.length) open.forEach(j => bad.add(j));
+  }
+  if (!safe.size && !bad.size) for (const [i, [a, needA]] of rules) {   // two numbers that share tiles
+    const others = new Set(a.flatMap(j => near[j]));
+    for (const k of others) {
+      if (k === i || !rules.has(k)) continue;
+      const [b, needB] = rules.get(k), onlyB = b.filter(j => !a.includes(j));
+      if (needB - needA !== onlyB.length) continue;
+      onlyB.forEach(j => bad.add(j));
+      a.forEach(j => { if (!b.includes(j)) safe.add(j); });
+    }
+  }
+  if (!safe.size && !bad.size) {                               // the number of mines that are left
+    const unknown = [], left = mines - known.filter(k => k === 2).length;
+    known.forEach((k, i) => { if (!k) unknown.push(i); });
+    if (left === 0) unknown.forEach(j => safe.add(j));
+    else if (left === unknown.length) unknown.forEach(j => bad.add(j));
+  }
+  return { safe, bad };
+}
+function spread(near, count, known, from) {                    // opens a tile, and everything around a tile without a number
+  const todo = [from], opened = [];
+  while (todo.length) {
+    const i = todo.pop();
+    if (known[i] === 1) continue;
+    known[i] = 1;
+    opened.push(i);
+    if (!count[i]) todo.push(...near[i].filter(j => known[j] !== 1));
+  }
+  return opened;
+}
+// Plays the board by logic alone. Returns what is known when it is finished or stuck.
+function playOut(near, mine, start) {
+  const count = countsFor(near, mine), known = near.map(() => 0), mines = mine.filter(Boolean).length;
+  spread(near, count, known, start);
+  for (;;) {
+    const { safe, bad } = proven(near, count, known, mines);
+    if (!safe.size && !bad.size) return known;
+    bad.forEach(j => { known[j] = 2; });
+    safe.forEach(j => { if (!known[j]) spread(near, count, known, j); });
+  }
+}
+// Places the mines so the first tile and its neighbours are clear, then moves mines around until logic alone is enough.
+// fair is false when that doesn't work out, which only happens on very crowded custom boards.
+function layMines(cols, rows, mines, start) {
+  const near = neighbours(cols, rows), clear = new Set([start, ...near[start]]), places = near.map((_, i) => i).filter(i => !clear.has(i));
+  const fresh = () => { const mine = near.map(() => false); Puzzle.shuffle(places).slice(0, mines).forEach(i => { mine[i] = true; }); return mine; };
+  let mine = fresh();
+  const tries = Math.round(60000 / near.length);
+  for (let k = 1; k <= tries; k++) {
+    const known = playOut(near, mine, start);
+    if (!known.includes(0)) return { mine, fair: true };
+    if (k % 60 === 0) { mine = fresh(); continue; }
+    const edge = i => near[i].some(j => known[j] === 1), stuck = Puzzle.shuffle(places.filter(i => !known[i]));
+    const from = stuck.find(i => mine[i] && edge(i)) ?? stuck.find(i => mine[i]);
+    const to = stuck.find(i => !mine[i] && !edge(i)) ?? Puzzle.shuffle(places.filter(i => !mine[i])).find(i => i !== from);
+    if (from === undefined || to === undefined) mine = fresh();
+    else { mine[from] = false; mine[to] = true; }
+  }
+  return { mine, fair: false };
+}
+
+// ---------- Settings ----------
+const NAME = 'hex-mines';
+const MODES = {              // size, mines, coins for winning, and gold, silver and bronze times in seconds
+  Easy: { cols: 7, rows: 9, mines: 9, coins: 5, targets: [20, 45, 100] },
+  Medium: { cols: 9, rows: 13, mines: 21, coins: 12, targets: [70, 150, 300] },
+  Hard: { cols: 11, rows: 17, mines: 38, coins: 25, targets: [180, 360, 720] },
+  Custom: { targets: [] },
+  Daily: { cols: 9, rows: 13, mines: 22, coins: 20, targets: [70, 150, 300] },    // the same field for everyone that day
+};
+const HINT_COST = 15;        // seconds added per hint
+const SMALLEST = 4, LARGEST = 30;
+const mostMines = (cols, rows) => cols * rows - 7;             // the first tile and its neighbours are always clear
+const customCoins = (cols, rows, mines) => mines >= 8 && mines / cols / rows >= 0.12 ? Math.min(30, Math.round(mines / 2)) : 0;
+const HEX = 'clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)';
+const hex = (css, text = '') => `<span style="width:40px;height:44px;${HEX};background:${css}">${text}</span>`;
+const swatch = css => `<span class="swatch" style="background:${css}"></span>`, art = name => swatch(`url(/static/games/hex-mines/art/${name}.webp) center / cover`);
+const COMBS = {              // closed tile: light top, main colour, dark edge
+  slate: ['#c9dcf2', '#9db9da', '#5c7899'], honey: ['#ffe08a', '#ffc233', '#b87a00'], mint: ['#c5f5df', '#86dfb6', '#3f9a72'],
+  rose: ['#ffd9e6', '#ffa6c4', '#b8577b'], ice: ['#ffffff', '#d8f1ff', '#7fb4d1'], gold: ['#fff3c0', '#f2cc5b', '#8f6508'],
+};
+const MINES = { mine: '', bee: '🐝', bomb: '💣', ghost: '👻', cactus: '🌵', cat: '😾' }, FLAGS = { flag: '', flower: '🌸', star: '⭐', skull: '💀' };
+const SHELVES = [
+  { key: 'comb', title: 'Tiles', items: Object.entries({ slate: ['Slate', 0], honey: ['Honey', 40], mint: ['Mint', 40], rose: ['Rose', 40], ice: ['Ice', 80], gold: ['Gold', 200] })
+    .map(([id, [name, price]]) => ({ id, name, price, look: hex(`linear-gradient(${COMBS[id].join()})`) })) },
+  { key: 'mine', title: 'Mines', items: Object.entries({ mine: ['Mine', 0], bomb: ['Bomb', 20], bee: ['Bee', 50], cactus: ['Cactus', 50], ghost: ['Ghost', 70], cat: ['Angry cat', 100] })
+    .map(([id, [name, price]]) => ({ id, name, price, look: MINES[id] || '<span style="width:28px;height:28px;border-radius:50%;background:#1b1d24;border:4px dotted #ff5a4f"></span>' })) },
+  { key: 'marker', title: 'Flags', items: Object.entries({ flag: ['Flag', 0], flower: ['Flower', 30], star: ['Star', 30], skull: ['Skull', 50] })
+    .map(([id, [name, price]]) => ({ id, name, price, look: FLAGS[id] || '🚩' })) },
+  { key: 'field', title: 'Fields', items: [
+    { id: 'night', name: 'Night', price: 0, look: swatch('radial-gradient(#253246, #0e131b)') },
+    { id: 'forest', name: 'Forest', price: 30, look: swatch('radial-gradient(#1d4a34, #08170f)') },
+    { id: 'violet', name: 'Violet', price: 30, look: swatch('radial-gradient(#45306b, #140c22)') },
+    { id: 'honey', name: 'Honey pot', price: 80, look: art('honey') },
+    { id: 'reef', name: 'Sea floor', price: 100, look: art('reef') },
+    { id: 'lava', name: 'Lava', price: 120, look: art('lava') }] },
+];
+Puzzle.applyLooks(SHELVES);
+
+// ---------- State ----------
+const $ = id => document.getElementById(id);
+let game = null, near = [], count = [], flagging = false, cursor = -1;
+const clock = Puzzle.clock(showClock);
+const custom = () => {
+  const c = Puzzle.load(`${NAME}-custom`, {}), whole = (v, low, high, other) => Number.isInteger(v) ? Math.max(low, Math.min(high, v)) : other;
+  const cols = whole(c.cols, SMALLEST, LARGEST, 10), rows = whole(c.rows, SMALLEST, LARGEST, 12);
+  return { cols, rows, mines: whole(c.mines, 1, mostMines(cols, rows), Math.min(20, mostMines(cols, rows))) };
+};
+// known: 0 closed, 1 open, 2 flagged. mine: null until the first tile is opened.
+function newGame(mode) {
+  const { cols, rows, mines } = mode === 'Custom' ? custom() : MODES[mode], day = Puzzle.day();
+  const g = { mode, day, cols, rows, mines, mine: null, known: Array(cols * rows).fill(0), end: '', hit: -1, hints: 0, fair: true, ms: 0 };
+  if (mode === 'Daily') {
+    g.start = Math.floor(rows / 2) * cols + Math.floor(cols / 2);
+    Object.assign(g, Puzzle.seeded(`${NAME} ${day}`, () => layMines(cols, rows, mines, g.start)));
+  }
+  begin(g);
+  if (mode === 'Daily') { spread(near, count, game.known, g.start); draw(); }
+  save();
+}
+function begin(g) {
+  game = g;
+  near = neighbours(g.cols, g.rows);
+  count = g.mine ? countsFor(near, g.mine) : near.map(() => 0);
+  cursor = -1;
+  moving.clear();
+  clock.reset(g.ms);
+  fitBoard();
+  draw();
+}
+const save = () => { if (game) Puzzle.store(`${NAME}-game-${game.mode}`, { ...game, ms: clock.ms }); };
+function openGame(mode) {          // every difficulty keeps its own unfinished game
+  save();
+  const old = Puzzle.load(`${NAME}-game-${mode}`, null);
+  const good = old && Array.isArray(old.known) && old.known.length === old.cols * old.rows && (mode === 'Daily' ? old.day === Puzzle.day() : !old.end);
+  if (good) begin(old); else newGame(mode);
+  Puzzle.store(`${NAME}-mode`, mode);
+}
+const bestName = g => g.mode === 'Custom' ? `Custom ${g.cols}x${g.rows}, ${g.mines} mines` : g.mode;
+const started = () => game.mine && !game.end && clock.ms > 0;
+async function fresh() {
+  if (game.mode === 'Daily') {
+    if (game.end === 'won') return share();
+    if (game.end === 'lost') return retry();
+    return Puzzle.toast('There is one daily field a day');
+  }
+  if (started()) {
+    const streak = Puzzle.streak(NAME);
+    if (!await Puzzle.ask({ title: 'Start a new field?', text: [streak ? `Giving up this one ends your streak of ${streak}.` : 'Your current one will be lost.'],
+      buttons: [['Start new', true], ['Keep playing', false]] })) return;
+    Puzzle.endStreak(NAME);
+  }
+  newGame(game.mode);
+}
+function retry() {                 // the daily can be tried again, but the clock goes on from where it was
+  Object.assign(game, { known: game.known.map(() => 0), end: '', hit: -1, ms: clock.ms });
+  begin(game);
+  spread(near, count, game.known, game.start);
+  save();
+  draw();
+}
+
+// ---------- Playing ----------
+const canPlay = () => game && !game.end && !clock.paused;
+function show(tiles, from) {       // a short ripple away from the tile that was tapped
+  const [x, y] = place(from), now = performance.now();
+  for (const i of tiles) { const [a, b] = place(i); moving.set(i, now + Math.min(450, Math.hypot(a - x, b - y) * 28)); }
+}
+function open(i) {
+  if (!canPlay() || game.known[i] === 2) return;
+  if (game.known[i] === 1) return openAround(i);
+  if (!game.mine) {
+    Object.assign(game, layMines(game.cols, game.rows, game.mines, i));
+    count = countsFor(near, game.mine);
+    if (!game.fair) Puzzle.toast('Very crowded: this one may need a guess');
+  }
+  clock.start();
+  reveal([i], i);
+}
+function openAround(i) {           // a number with all its flags placed opens the rest around it
+  const closed = near[i].filter(j => !game.known[j]), flags = near[i].filter(j => game.known[j] === 2).length;
+  if (!closed.length || !count[i]) return;
+  if (flags !== count[i]) { point(closed); return Puzzle.sound('tap'); }
+  clock.start();
+  reveal(closed, i);
+}
+function reveal(tiles, from) {
+  const boom = tiles.find(j => game.mine[j]);
+  if (boom !== undefined) return lose(boom);
+  const opened = tiles.flatMap(j => spread(near, count, game.known, j));      // also clears wrong flags it runs into
+  show(opened, from);
+  Puzzle.sound(opened.length > 4 ? 'line' : 'place');
+  Puzzle.buzz(10);
+  say(opened.length === 1 ? `${count[opened[0]] || 'No'} mines around` : `${opened.length} tiles opened`);
+  if (game.known.every((k, j) => k === 1 || game.mine[j])) win();
+  save();
+  draw();
+}
+function flag(i) {
+  if (!canPlay() || game.known[i] === 1) return;
+  if (!game.mine) return Puzzle.toast('Open a tile first');
+  clock.start();
+  game.known[i] = game.known[i] ? 0 : 2;
+  moving.set(i, performance.now());
+  Puzzle.sound(game.known[i] ? 'match' : 'erase');
+  Puzzle.buzz(25);
+  say(game.known[i] ? 'Flagged' : 'Flag removed');
+  save();
+  draw();
+}
+function hint() {                  // removes a wrong flag first, otherwise opens a tile that logic can prove
+  if (!canPlay()) return;
+  if (!game.mine) return Puzzle.toast('Tap any tile to start. The first one is always safe');
+  const wrong = game.known.findIndex((k, i) => k === 2 && !game.mine[i]);
+  if (!Puzzle.spendHint()) {
+    Puzzle.toast('No hints left. Get more in the shop');
+    return Puzzle.shop(SHELVES);
+  }
+  game.hints++;
+  clock.start();
+  clock.add(HINT_COST * 1000);
+  if (wrong >= 0) {
+    game.known[wrong] = 0;
+    point([wrong]);
+    Puzzle.sound('erase');
+    Puzzle.toast(`That flag was wrong. +${HINT_COST} seconds`);
+    save();
+    return draw();
+  }
+  const known = game.known.map(k => k === 1 ? 1 : 0);
+  let safe = [];
+  for (;;) {
+    const found = proven(near, count, known, game.mines);
+    safe = [...found.safe];
+    if (safe.length || !found.bad.size) break;
+    found.bad.forEach(j => { known[j] = 2; });
+  }
+  const pick = safe[0] ?? Puzzle.shuffle(near.map((_, i) => i).filter(i => !game.known[i] && !game.mine[i]))[0];
+  Puzzle.toast(`This one is safe. +${HINT_COST} seconds`);
+  point([pick]);
+  reveal([pick], pick);
+}
+async function lose(i) {
+  const mine = game;
+  game.end = 'lost';
+  game.hit = i;
+  clock.stop();
+  Puzzle.endStreak(NAME);
+  show(near.map((_, j) => j).filter(j => game.mine[j]), i);
+  Puzzle.sound('wrong');
+  Puzzle.buzz([80, 40, 160]);
+  save();
+  draw();
+  await new Promise(r => setTimeout(r, 1300));
+  if (game !== mine || document.querySelector('dialog[open]')) return;
+  const daily = game.mode === 'Daily', left = game.known.filter((k, j) => k !== 1 && !game.mine[j]).length;
+  const answer = await Puzzle.ask({ title: 'Boom!', text: [`You had ${left} safe ${left === 1 ? 'tile' : 'tiles'} to go.`, daily ? 'You can try the same field again. The clock goes on from where it was.' : 'Your next streak starts with the next field.'],
+    buttons: [[daily ? 'Try again' : 'New field', true], ['Look at the field', null]] });
+  if (answer && game === mine) daily ? retry() : newGame(game.mode);
+}
+async function win() {
+  const mine = game, { mode, cols, rows, mines, hints } = game;
+  game.end = 'won';
+  clock.stop();
+  game.known = game.known.map((k, j) => game.mine[j] ? 2 : 1);
+  const ms = clock.ms, coins = mode === 'Custom' ? customCoins(cols, rows, mines) : MODES[mode].coins, name = bestName(game);
+  let result = null;
+  if (coins) result = Puzzle.reward(NAME, name, ms, MODES[mode].targets, coins, game.day);
+  else {                           // tiny or nearly empty custom fields keep a best time but pay nothing
+    const bests = Puzzle.load(`${NAME}-best`, {}), old = bests[name];
+    Puzzle.store(`${NAME}-best`, { ...bests, [name]: Math.min(ms, old ?? ms) });
+    result = { old, record: !old || ms < old, medal: '', line: 'No coins for this one: custom fields pay from 8 mines and 12% mines.' };
+  }
+  await new Promise(r => setTimeout(r, 350));
+  Puzzle.sound('win');
+  Puzzle.buzz([40, 60, 40]);
+  Puzzle.confetti();
+  await new Promise(r => setTimeout(r, 900));
+  if (game !== mine || document.querySelector('dialog[open]')) return;
+  const daily = mode === 'Daily';
+  const answer = await Puzzle.ask({
+    title: result.medal ? `${result.medal} medal!` : 'Field cleared!',
+    text: [`You cleared ${daily ? "today's field" : mode === 'Custom' ? `${cols} x ${rows} with ${mines} mines` : `the ${mode.toLowerCase()} field`} in ${Puzzle.time(ms)}.`, result.line,
+      ...(result.old ? [result.record ? `New best! It was ${Puzzle.time(result.old)}.` : `Your best is ${Puzzle.time(result.old)}.`] : []),
+      ...(result.run ? [`Win streak: ${result.run}.${daily ? ` Days in a row: ${result.days}.` : ''}`] : []),
+      ...(hints ? [`Hints used: ${hints}, ${HINT_COST} seconds each.`] : [])],
+    buttons: daily ? [['Share result', 'share'], ['Close', null]] : [['Next field', 'next'], ['Look at the field', null]],
+  });
+  if (answer === 'share') share();
+  if (answer === 'next' && game === mine) newGame(mode);
+}
+const share = () => Puzzle.share(`Hex Mines daily ${game.day}: cleared in ${Puzzle.time(clock.ms)}. Can you beat it? ${location.origin}/games/hex-mines/`);
+const say = text => { $('said').textContent = text; };
+// Lets you choose the columns, rows and mines of a custom field.
+function chooseSize() {
+  if (document.querySelector('dialog[open]')) return;
+  const d = document.createElement('dialog'), now = custom();
+  d.className = 'dialog';
+  d.setAttribute('aria-label', 'Custom field');
+  d.innerHTML = `<form method="dialog"><h2>Custom field</h2>${[['cols', 'Columns'], ['rows', 'Rows'], ['mines', 'Mines']].map(([id, label]) =>
+    `<div class="number"><label for="c-${id}">${label}</label><button type="button" data-id="${id}" data-by="-1" aria-label="Fewer ${label.toLowerCase()}">−</button>
+     <input id="c-${id}" type="number" inputmode="numeric" value="${now[id]}"><button type="button" data-id="${id}" data-by="1" aria-label="More ${label.toLowerCase()}">+</button></div>`).join('')}
+    <p id="c-note"></p><div class="dialog__buttons"><button class="button" id="c-play">Play</button><button class="button button--quiet" type="button" id="c-close">Cancel</button></div></form>`;
+  const box = id => d.querySelector(`#c-${id}`), value = id => Math.round(+box(id).value) || 0;
+  const most = () => mostMines(Math.max(SMALLEST, Math.min(LARGEST, value('cols'))), Math.max(SMALLEST, Math.min(LARGEST, value('rows'))));
+  const limits = id => id === 'mines' ? [1, most()] : [SMALLEST, LARGEST];
+  const fix = id => { const [low, high] = limits(id); box(id).value = Math.max(low, Math.min(high, value(id))); };
+  const note = () => {
+    const share = value('mines') / value('cols') / value('rows'), coins = customCoins(value('cols'), value('rows'), value('mines'));
+    const bad = ['cols', 'rows', 'mines'].some(id => value(id) < limits(id)[0] || value(id) > limits(id)[1]);
+    d.querySelector('#c-note').textContent = bad ? `Columns and rows: ${SMALLEST} to ${LARGEST}. Mines: 1 to ${most()}.`
+      : `${Math.round(share * 100)}% mines: ${share < 0.12 ? 'relaxed' : share < 0.17 ? 'easy' : share < 0.2 ? 'medium' : share < 0.24 ? 'hard' : 'very hard, and may need a guess'}.\nPays ${coins || 'no'} coins.`;
+  };
+  d.querySelectorAll('[data-by]').forEach(b => { b.onclick = () => { box(b.dataset.id).value = value(b.dataset.id) + +b.dataset.by; fix(b.dataset.id); fix('mines'); note(); }; });
+  d.querySelectorAll('input').forEach(i => { i.oninput = note; i.onchange = () => { fix(i.id.slice(2)); fix('mines'); note(); }; i.onfocus = () => i.select(); });
+  box('close').onclick = () => d.close();
+  d.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    ['cols', 'rows', 'mines'].forEach(fix);
+    const next = { cols: value('cols'), rows: value('rows'), mines: value('mines') };
+    d.close();
+    if (started() && Puzzle.streak(NAME)) Puzzle.endStreak(NAME);
+    Puzzle.store(`${NAME}-custom`, next);
+    newGame('Custom');
+  };
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  note();
+  d.showModal();
+}
+
+// ---------- Drawing ----------
+// Board units: a tile is 1 wide, its corners are SIDE from its middle, and rows are 1.5 * SIDE apart.
+const canvas = $('view'), SIDE = 1 / Math.sqrt(3);
+const place = i => { const x = i % game.cols, y = Math.floor(i / game.cols); return [x + 0.5 + (y % 2) / 2, SIDE * (1 + 1.5 * y)]; };
+let c = canvas.getContext('2d');
+const moving = new Map();          // tile -> when its little animation starts
+let scale = 1, left = 0, top_ = 0, queued = false, pressed = -1, pointed = new Set(), pointedUntil = 0;
+const COLORS = ['', '#8ccbff', '#86e894', '#ffd84d', '#ffab70', '#ff9fc6', '#ffffff'];
+const boardSize = () => [game.cols + (game.rows > 1 ? 0.5 : 0), SIDE * (1.5 * game.rows + 0.5)];
+function smallest() {
+  const [w, h] = boardSize();
+  return Math.min((canvas.clientWidth - 16) / w, (canvas.clientHeight - 16) / h, 76);
+}
+function keepInside() {            // the field stays centred when it is small and can't be dragged away when it is big
+  const [w, h] = boardSize(), hold = (at, size, room) => size <= room - 16 ? (room - size) / 2 : Math.max(room - size - 8, Math.min(8, at));
+  left = hold(left, w * scale, canvas.clientWidth);
+  top_ = hold(top_, h * scale, canvas.clientHeight);
+}
+function fitBoard() { scale = smallest(); keepInside(); refresh(); }
+function zoomBy(factor, x, y) {
+  const next = Math.max(smallest(), Math.min(Math.max(76, smallest()), scale * factor)), k = next / scale;
+  left = x - (x - left) * k;
+  top_ = y - (y - top_) * k;
+  scale = next;
+  keepInside();
+  refresh();
+}
+function point(tiles) { pointed = new Set(tiles); pointedUntil = performance.now() + 900; refresh(); }
+function refresh() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; paint(); }); } }
+function path(x, y, r) {
+  c.beginPath();
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k + Math.PI / 6; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  c.closePath();
+}
+function symbol(text, x, y, r) {
+  c.font = `${r * 1.05}px sans-serif`;
+  c.fillStyle = '#fff';
+  c.fillText(text, x, y + r * 0.06);
+}
+// Closed tiles all look the same, so one is drawn once and then copied. That keeps big fields quick on phones.
+let stamp = null, stampFor = '';
+function closedTile(r, sharp) {
+  const name = document.documentElement.dataset.comb, key = `${name} ${r} ${sharp}`;
+  if (key === stampFor) return stamp;
+  const [light, main, edge] = COMBS[name], size = Math.ceil(r * 2 * sharp) + 2, screen = c;
+  stamp = document.createElement('canvas');
+  stamp.width = stamp.height = size;
+  c = stamp.getContext('2d');
+  c.setTransform(sharp, 0, 0, sharp, size / 2, size / 2);
+  path(0, 0, r * 0.93);
+  c.fillStyle = edge;
+  c.fill();
+  path(0, -r * 0.05, r * 0.86);
+  const g = c.createLinearGradient(0, -r, 0, r);
+  g.addColorStop(0, light);
+  g.addColorStop(0.55, main);
+  c.fillStyle = g;
+  c.fill();
+  c = screen;
+  stampFor = key;
+  return stamp;
+}
+function drawMine(x, y, r) {
+  const kind = MINES[document.documentElement.dataset.mine];
+  if (kind) return symbol(kind, x, y, r);
+  c.strokeStyle = c.fillStyle = '#fff';
+  c.lineWidth = r * 0.13;
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4, d = r * 0.58; c.beginPath(); c.moveTo(x - Math.cos(a) * d, y - Math.sin(a) * d); c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); c.stroke(); }
+  c.beginPath();
+  c.arc(x, y, r * 0.38, 0, 7);
+  c.fill();
+}
+function drawFlag(x, y, r) {
+  const kind = FLAGS[document.documentElement.dataset.marker];
+  if (kind) return symbol(kind, x, y, r);
+  c.fillStyle = '#fff';
+  c.fillRect(x - r * 0.3, y - r * 0.52, r * 0.12, r * 1.04);
+  c.beginPath();
+  c.moveTo(x - r * 0.2, y - r * 0.52);
+  c.lineTo(x + r * 0.46, y - r * 0.2);
+  c.lineTo(x - r * 0.2, y + r * 0.12);
+  c.fill();
+}
+function paint() {
+  if (!game) return;
+  const w = canvas.clientWidth, h = canvas.clientHeight, sharp = Math.min(devicePixelRatio || 1, 2), now = performance.now();
+  if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) { canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp); }
+  c.setTransform(sharp, 0, 0, sharp, 0, 0);
+  c.clearRect(0, 0, w, h);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const r = scale * SIDE, closed = closedTile(r, sharp), half = closed.width / sharp / 2, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const glowing = now < pointedUntil, held = pressed >= 0 && game.known[pressed] === 1 && count[pressed] ? near[pressed] : [];
+  let again = glowing;
+  near.forEach((_, i) => {
+    const [a, b] = place(i), x = left + a * scale, y = top_ + b * scale;
+    if (x < -r || y < -r || x > w + r || y > h + r) return;
+    let grow = 1, state = game.known[i], mine = game.end === 'lost' && game.mine[i] && state !== 2;
+    if (moving.has(i)) {
+      const t = still ? 1 : (now - moving.get(i)) / 170;
+      if (t >= 1) moving.delete(i);
+      else { again = true; if (t < 0) { state = state === 1 ? 0 : state; mine = false; } else grow = 0.55 + 0.45 * t; }
+    }
+    if (state === 1) {                                         // open: dark and flat, with a big number
+      path(x, y, r * 0.94);
+      c.fillStyle = '#0b0f16e0';
+      c.fill();
+      if (count[i]) {
+        c.font = `800 ${r * 1.15 * grow}px "Trebuchet MS", "Segoe UI", Roboto, sans-serif`;
+        c.fillStyle = COLORS[count[i]];
+        c.fillText(count[i], x, y + r * 0.06);
+      }
+    } else if (!mine && state !== 2 && i !== pressed) c.drawImage(closed, x - half, y - half, half * 2, half * 2);
+    else {
+      const wrong = game.end === 'lost' && state === 2 && !game.mine[i];
+      path(x, y, r * 0.93);
+      c.fillStyle = '#00000080';
+      c.fill();
+      path(x, y - r * 0.05, r * 0.86 * (mine || state === 2 ? grow : 1));
+      if (mine) c.fillStyle = i === game.hit ? '#ff3b2f' : '#8e1f18';
+      else if (state === 2) c.fillStyle = game.end === 'won' ? '#1d7a3c' : '#c22a1e';
+      else c.fillStyle = '#ffffff';                            // being pressed
+      c.fill();
+      if (mine) drawMine(x, y - r * 0.05, r * 0.9 * grow);
+      if (state === 2) drawFlag(x, y - r * 0.05, r * 0.9 * grow);
+      if (wrong) { c.strokeStyle = '#fff'; c.lineWidth = r * 0.16; c.beginPath(); c.moveTo(x - r * 0.5, y - r * 0.5); c.lineTo(x + r * 0.5, y + r * 0.5); c.moveTo(x + r * 0.5, y - r * 0.5); c.lineTo(x - r * 0.5, y + r * 0.5); c.stroke(); }
+    }
+    if (i === cursor || (glowing && pointed.has(i)) || (held.includes(i) && state !== 1)) {
+      path(x, y, r * 0.84);
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = Math.max(3, r * 0.16);
+      c.stroke();
+      c.strokeStyle = '#000000';
+      c.lineWidth = Math.max(1, r * 0.05);
+      c.stroke();
+    }
+  });
+  if (again) refresh();
+}
+
+// ---------- Fingers and mouse: tap opens, hold or right click flags, drag moves, pinch or wheel zooms ----------
+const fingers = new Map(), HOLD = 380;
+let touch = null, holdTimer = 0;
+const spot = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const between = ([a, b]) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, apart: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])) });
+function tileAt(x, y) {            // the closest middle wins, which gives exact hexagons
+  const a = (x - left) / scale, b = (y - top_) / scale, row = Math.round((b / SIDE - 1) / 1.5);
+  let best = -1, near_ = SIDE;
+  for (let y2 = row - 1; y2 <= row + 1; y2++) for (let dx = -1; dx <= 1; dx++) {
+    const x2 = Math.round(a - 0.5 - (Math.abs(y2) % 2) / 2) + dx;
+    if (x2 < 0 || y2 < 0 || x2 >= game.cols || y2 >= game.rows) continue;
+    const i = y2 * game.cols + x2, [p, q] = place(i), d = Math.hypot(p - a, q - b);
+    if (d < near_) { near_ = d; best = i; }
+  }
+  return best;
+}
+function endTouch() { clearTimeout(holdTimer); touch = null; pressed = -1; refresh(); }
+canvas.addEventListener('pointerdown', e => {
+  if (!game) return;
+  e.preventDefault();
+  canvas.focus({ preventScroll: true });
+  cursor = -1;
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  const [x, y] = spot(e);
+  fingers.set(e.pointerId, [x, y]);
+  if (fingers.size > 1) { endTouch(); touch = fingers.size === 2 ? { pinch: between([...fingers.values()]) } : null; return; }
+  const tile = tileAt(x, y);
+  touch = { id: e.pointerId, x, y, tile, since: e.timeStamp, finger: e.pointerType !== 'mouse' };
+  if (e.button === 2) { if (tile >= 0) flag(tile); touch.used = true; return; }
+  pressed = tile;
+  refresh();
+  if (tile >= 0 && touch.finger) holdTimer = setTimeout(held, HOLD);
+});
+function held() {                  // holding does the opposite of a tap
+  if (!touch || touch.used || touch.dragging || game.known[touch.tile] === 1) return;
+  touch.used = true;
+  pressed = -1;
+  flagging && game.known[touch.tile] !== 2 ? open(touch.tile) : flag(touch.tile);
+}
+canvas.addEventListener('pointermove', e => {
+  if (!fingers.has(e.pointerId)) return;
+  const [x, y] = spot(e);
+  fingers.set(e.pointerId, [x, y]);
+  if (touch?.pinch) {
+    const was = touch.pinch, now = touch.pinch = between([...fingers.values()]);
+    left += now.x - was.x;
+    top_ += now.y - was.y;
+    return zoomBy(now.apart / was.apart, now.x, now.y);
+  }
+  if (touch?.id !== e.pointerId) return;
+  if (!touch.dragging) {
+    if (touch.used || Math.hypot(x - touch.x, y - touch.y) < 10) return;
+    clearTimeout(holdTimer);
+    touch.dragging = true;
+    pressed = -1;
+  }
+  left += x - touch.x;
+  top_ += y - touch.y;
+  touch.x = x;
+  touch.y = y;
+  keepInside();
+  refresh();
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
+  fingers.delete(e.pointerId);
+  if (touch?.pinch) return fingers.size ? (touch = { used: true }) : endTouch();
+  const t = touch;
+  if (!t || (t.id !== undefined && t.id !== e.pointerId)) return;
+  if (type === 'pointerup' && t.finger && t.tile >= 0 && e.timeStamp - t.since >= HOLD) held();     // a busy phone can run the timer too late
+  endTouch();
+  if (type === 'pointerup' && !t.used && !t.dragging && t.tile >= 0) flagging && game.known[t.tile] !== 1 ? flag(t.tile) : open(t.tile);
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.003), ...spot(e)); }, { passive: false });
+new ResizeObserver(() => { if (game) fitBoard(); }).observe(canvas);
+
+// ---------- Screen ----------
+const modeButtons = Object.keys(MODES).map(mode => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = mode;
+  b.onclick = () => {
+    if (mode === game.mode) return mode === 'Custom' ? chooseSize() : undefined;
+    Puzzle.sound('tap');
+    openGame(mode);
+    if (mode === 'Custom' && !game.mine) chooseSize();
+  };
+  $('modes').append(b);
+  return b;
+});
+const action = (id, image, label, onClick) => {
+  $(id).innerHTML = `${image.startsWith('<') ? `<svg viewBox="0 0 24 24" aria-hidden="true">${image}</svg>` : Puzzle.icon(image)}<span>${label}</span>`;
+  $(id).onclick = () => { if (game) onClick(); };
+};
+action('flagging', '<path d="M6 21V4l12 5-12 5"/>', 'Flag', () => { flagging = !flagging; Puzzle.sound('tap'); draw(); });
+action('hint', 'hint', 'Hint', hint);
+action('fit', '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', 'Fit', fitBoard);
+action('size', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'Size', chooseSize);
+action('fresh', 'fresh', 'New', fresh);
+$('shop').onclick = () => Puzzle.shop(SHELVES);
+addEventListener('puzzle-shop', draw);
+$('clock').onclick = $('cover').onclick = () => { if (clock.running) { clock.pause(!clock.paused); draw(); } };
+function showClock() {
+  if (!game) return;
+  $('clock').innerHTML = `${Puzzle.icon(clock.paused ? 'play' : 'pause')}${Puzzle.time(clock.ms)}`;
+  $('clock').setAttribute('aria-label', `${clock.paused ? 'Continue' : 'Pause'}, time ${Puzzle.time(clock.ms)}`);
+}
+function draw() {
+  if (!game) return;
+  const { mode, mines, known, end } = game, best = Puzzle.bestFor(NAME, bestName(game), game.day);
+  modeButtons.forEach(b => b.setAttribute('aria-pressed', b.textContent === mode));
+  $('shop').innerHTML = `Shop<br><i class="coin"></i>${Puzzle.coins()}`;
+  $('shop').setAttribute('aria-label', `Shop, ${Puzzle.coins()} coins`);
+  $('left').textContent = mines - known.filter(k => k === 2).length;
+  $('best').textContent = Puzzle.time(best);
+  [$('goalname').textContent, $('goal').textContent] = mode === 'Custom' ? ['Size', `${game.cols}x${game.rows}`] : Puzzle.goal(best, MODES[mode].targets);
+  $('flagging').setAttribute('aria-pressed', flagging);
+  $('hint').lastChild.textContent = `Hint ${Puzzle.hints()}`;
+  $('hint').disabled = !!end;
+  $('size').hidden = mode !== 'Custom';
+  $('fresh').lastChild.textContent = mode === 'Daily' ? (end === 'lost' ? 'Retry' : 'Share') : 'New';
+  $('fresh').disabled = mode === 'Daily' && !end;
+  $('cover').hidden = !clock.paused;
+  showClock();
+  refresh();
+}
+function describe(i) {
+  const k = game.known[i];
+  say(`Row ${Math.floor(i / game.cols) + 1}, column ${i % game.cols + 1}, ${k === 2 ? 'flagged' : k ? `${count[i] || 'no'} mines around` : 'closed'}`);
+}
+addEventListener('keydown', e => {
+  if (!game || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], key = e.key.toLowerCase();
+  if (move) {
+    const at = cursor < 0 ? Math.floor(game.rows / 2) * game.cols + Math.floor(game.cols / 2) : cursor, x = at % game.cols + move[0], y = Math.floor(at / game.cols) + move[1];
+    cursor = cursor < 0 ? at : x >= 0 && x < game.cols && y >= 0 && y < game.rows ? y * game.cols + x : at;
+    const [a, b] = place(cursor), px = left + a * scale, py = top_ + b * scale, pad = scale;
+    left += Math.max(0, pad - px) - Math.max(0, px + pad - canvas.clientWidth);
+    top_ += Math.max(0, pad - py) - Math.max(0, py + pad - canvas.clientHeight);
+    keepInside();
+    describe(cursor);
+    refresh();
+  } else if ((e.key === 'Enter' || e.key === ' ') && cursor >= 0 && document.activeElement?.tagName !== 'BUTTON') open(cursor);
+  else if (key === 'f') { if (cursor >= 0) flag(cursor); else $('flagging').click(); }
+  else if (key === 'h') hint();
+  else if (key === 'p') $('clock').click();
+  else if (key === '+' || key === '=') zoomBy(1.2, canvas.clientWidth / 2, canvas.clientHeight / 2);
+  else if (key === '-') zoomBy(1 / 1.2, canvas.clientWidth / 2, canvas.clientHeight / 2);
+  else if (key === '0') fitBoard();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return save();
+  if (game?.mode === 'Daily' && game.day !== Puzzle.day() && (game.end || !clock.ms) && !document.querySelector('dialog[open]')) openGame('Daily');
+});
+addEventListener('pagehide', save);
+Puzzle.toolbar($('tools'), { help: () => Puzzle.ask({ title: 'How to play', text: [
+  'Open every tile that has no mine. A number tells you how many mines touch that tile, from 1 to 6.',
+  'Tap a tile to open it.\nHold a tile (or right click) to flag a mine, or turn on Flag and just tap.\nTap a number that has all its flags to open the rest around it.\nPinch or use the mouse wheel to zoom, and drag to move around.',
+  'The first tile is always safe, and every field can be cleared by logic, without guessing. Only very crowded custom fields may need a guess, and the game tells you.',
+  `A hint opens a tile that is proven safe, or removes a wrong flag. It adds ${HINT_COST} seconds.`,
+  'In Custom you choose the columns, rows and mines. The daily field is the same for everyone, and you can retry it, but the clock keeps going.',
+  'On a keyboard: arrows, Enter to open, F to flag, H for a hint, P to pause. Coins, hints and tunes are shared with the other puzzle games.'], buttons: [['Got it', true]] }) });
+const lastMode = Puzzle.load(`${NAME}-mode`, 'Easy');
+openGame(MODES[lastMode] ? lastMode : 'Easy');
+</script>
+</body>
+</html>

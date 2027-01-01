@@ -57,6 +57,16 @@ GAMES = [
         "help": "Drag a row to turn it, and drag beside the puzzle to look around. Levels start one turn away "
                 "from solved, so anyone can play. Wins earn coins for new stickers, rooms, tunes and hints.",
     },
+    {
+        "slug": "hex-mines",
+        "icon": "icon.webp",
+        "tall": True,
+        "title": "Hex Mines",
+        "tagline": "Minesweeper on hexagons",
+        "description": "Clear the field by logic: easy, medium, hard, your own size, and a new daily field.",
+        "help": "Tap to open a tile, and hold or right click to flag a mine. Each number is how many mines touch "
+                "that tile. Wins earn coins for new tiles, mines, flags, fields, tunes and hints.",
+    },
 ]
 
 
