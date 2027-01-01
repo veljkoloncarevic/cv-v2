@@ -47,6 +47,16 @@ GAMES = [
         "help": "Green is the right letter in the right place, yellow is the right letter in the wrong "
                 "place, and dark isn't in the word. Wins earn coins, and the daily word pays the most.",
     },
+    {
+        "slug": "quarter-turn",
+        "icon": "icon.webp",
+        "tall": True,
+        "title": "Quarter Turn",
+        "tagline": "Twist the cube, one turn at a time",
+        "description": "Twisting cubes and a pyramid, from easy levels to a full solve against the clock.",
+        "help": "Drag a row to turn it, and drag beside the puzzle to look around. Levels start one turn away "
+                "from solved, so anyone can play. Wins earn coins for new stickers, rooms, tunes and hints.",
+    },
 ]
 
 

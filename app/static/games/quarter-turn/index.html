@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quarter Turn</title>
+<meta name="theme-color" content="#14182a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="/static/games/shared/puzzle.css?v=1">
+<style>
+  :root {
+    --page: #e6eaf6; --text: #171b2c; --panel: #ffffff; --hover: #d3daf0; --sheet: #ffffff;
+    --accent: #2d4fb0; --on-accent: #ffffff; --focus: #2d4fb0; --cover: #10131f;
+    --room: radial-gradient(#2a3152, #10131f);
+  }
+  :root[data-theme="dark"] {
+    --page: #0c0e18; --text: #eef1ff; --panel: #262c45; --hover: #39416a; --sheet: #1b2036;
+    --accent: #a9bfff; --on-accent: #0f1630; --focus: #d5e0ff;
+  }
+  /* Rooms from the shop. They stay dark, so the stickers stand out. */
+  :root[data-room="sea"] { --room: radial-gradient(#12505c, #06191f); }
+  :root[data-room="plum"] { --room: radial-gradient(#55285c, #1b0a20); }
+  :root[data-room="aurora"] { --room: linear-gradient(#0006, #0006), url(/static/games/quarter-turn/art/aurora.webp) center / cover; }
+  :root[data-room="neoncity"] { --room: linear-gradient(#0006, #0006), url(/static/games/quarter-turn/art/neoncity.webp) center / cover; }
+  :root[data-room="space"] { --room: linear-gradient(#0006, #0006), url(/static/games/quarter-turn/art/space.webp) center / cover; }
+
+  .app { --board: min(100vw - 20px, 620px); align-content: stretch; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 7px; padding: 6px 0 10px; }
+  .info { flex-direction: column; align-items: stretch; gap: 5px; }
+  .modes button { font-size: 16px; }
+  .stats { min-height: 44px; font-size: 15px; }
+  .clock { font-size: 18px; }
+  .board-wrap { height: auto; min-height: 0; border-radius: 16px; overflow: hidden; background: var(--room); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas.turning { cursor: grabbing; }
+  .cover { color: #fff; }
+  .actions { grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .controls .action { flex-direction: column; gap: 0; min-height: 48px; padding: 0; font-size: 15px; line-height: 1.15; }
+  .dialog { font-size: 18px; }
+  .dialog p { white-space: pre-line; }
+  .shop h3 { font-size: 18px; }
+  .item, .item small { font-size: 16px; }
+  .toast { width: max-content; font-size: 17px; }
+  @media (min-aspect-ratio: 11/10) {
+    .app { --board: min(62vw, 100vw - 330px); grid-template-columns: var(--board) minmax(280px, 340px); grid-template-rows: 1fr auto auto auto auto 1fr; column-gap: 20px; padding: 10px; }
+    .board-wrap { align-self: stretch; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="bar"><h1>Quarter Turn</h1><div id="tools" style="display:flex"></div></header>
+  <section class="info">
+    <div class="modes" id="modes" role="group" aria-label="Kind of game"></div>
+    <div class="modes" id="shapes" role="group" aria-label="Shape"></div>
+  </section>
+  <section class="stats">
+    <button class="purse" id="shop" type="button"></button>
+    <span><span id="name1"></span><br><span id="stat1"></span></span><span><span id="name2"></span><br><span id="stat2"></span></span><span><span id="name3"></span><br><span id="stat3"></span></span>
+    <button class="clock" id="clock" type="button"></button>
+  </section>
+  <div class="board-wrap" id="stage">
+    <canvas id="view" aria-label="The puzzle. Drag a row to turn it, drag beside the puzzle to look around."></canvas>
+    <button class="cover" id="cover" type="button" hidden>Paused. Tap to continue</button>
+  </div>
+  <section class="controls">
+    <div class="actions">
+      <button class="action" id="undo" type="button"></button>
+      <button class="action" id="restart" type="button"></button>
+      <button class="action" id="hint" type="button"></button>
+      <button class="action" id="marks" type="button"></button>
+      <button class="action" id="fresh" type="button"></button>
+    </div>
+  </section>
+</main>
+<script src="/static/games/shared/puzzle.js?v=2"></script>
+<script>
+// ---------- Small 3D maths: points are [x, y, z], rotations are 9 numbers, row by row ----------
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const times = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const unit = a => times(a, 1 / Math.hypot(...a));
+const middle = points => times(points.reduce((s, p) => plus(s, p), [0, 0, 0]), 1 / points.length);
+const turned = (m, p) => [m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[3] * p[0] + m[4] * p[1] + m[5] * p[2], m[6] * p[0] + m[7] * p[1] + m[8] * p[2]];
+const SAME = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+function product(a, b) {
+  const m = [];
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m.push(a[r * 3] * b[c] + a[r * 3 + 1] * b[c + 3] + a[r * 3 + 2] * b[c + 6]);
+  return m;
+}
+function rotation([x, y, z], angle) {
+  const c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
+  return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c];
+}
+
+// ---------- Shapes ----------
+// A shape is a list of pieces cut by flat planes. axes: what layers turn around. cuts: where the layers
+// begin and end along every axis. order: quarter turns (4) or third turns (3) in a full circle.
+// grab: which layers turn together when you drag one. hull: the outer faces as [normal, distance].
+function cube(n) {
+  const s = 2 / n, axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], pieces = [];
+  const hull = axes.flatMap(a => [[a, 1], [times(a, -1), 1]]);
+  for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) for (let z = 0; z < n; z++) {
+    if (![x, y, z].some(k => k === 0 || k === n - 1)) continue;
+    const c = [x, y, z].map(k => -1 + s * (k + 0.5)), h = s / 2;
+    pieces.push(axes.flatMap((a, i) => [1, -1].map(side => {
+      const u = times(axes[(i + 1) % 3], h), v = times(axes[(i + 2) % 3], h), m = plus(c, a, side * h);
+      return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => plus(plus(m, u, p), v, q));
+    })));
+  }
+  return { axes, order: 4, cuts: [...Array(n + 1).keys()].map(k => -1 + s * k), grab: k => [k, k], turns: [...Array(n).keys()].map(k => [k, k]), hull, colors: [4, 2, 0, 1, 3, 5], pieces };
+}
+function pyramid() {
+  const R = 1.75, down = -1 / 3, r = Math.sqrt(8) / 3;
+  const axes = [[0, 1, 0], ...[90, 210, 330].map(d => [r * Math.cos(d * Math.PI / 180), down, r * Math.sin(d * Math.PI / 180)])];
+  const at = w => w.reduce((p, k, i) => plus(p, axes[i], k * R / 3), [0, 0, 0]);    // w: how much of each corner, adding up to 3
+  const add = (w, ...corners) => w.map((k, i) => k + corners.filter(c => c === i).length);
+  const all = [0, 1, 2, 3], pieces = [];
+  for (const a of all) for (const b of all) if (a <= b) {                            // 4 tips and 6 edges
+    const w = add([0, 0, 0, 0], a, b);
+    pieces.push(all.map(skip => all.filter(m => m !== skip).map(m => at(add(w, m)))));
+  }
+  for (const a of all) {                                                             // 4 pieces under the tips, with 8 sides
+    const w = add([0, 0, 0, 0], a);
+    pieces.push(all.flatMap(m => {
+      const rest = all.filter(k => k !== m);
+      return [rest.map(k => at(add(w, m, k))), rest.map(k => at(add(w, ...rest.filter(j => j !== k))))];
+    }));
+  }
+  return { axes, order: 3, cuts: [-R / 3, R / 9, R * 5 / 9, R], grab: k => k === 1 ? [1, 2] : [k, k], turns: [[1, 2], [1, 2], [2, 2]],
+           hull: axes.map(a => [times(a, -1), R / 3]), colors: [1, 3, 4, 5], pieces };
+}
+const SHAPES = {             // coins and gold, silver and bronze times (seconds) for a full solve; scramble: how many turns
+  '2x2': { make: () => cube(2), scramble: 12, coins: 15, targets: [30, 75, 240] },
+  '3x3': { make: () => cube(3), scramble: 24, coins: 40, targets: [60, 180, 600] },
+  '4x4': { make: () => cube(4), scramble: 40, coins: 70, targets: [240, 600, 1500] },
+  '5x5': { make: () => cube(5), scramble: 60, coins: 100, targets: [420, 900, 2400] },
+  Pyramid: { make: pyramid, scramble: 12, coins: 15, targets: [25, 75, 240] },
+};
+const made = {};
+function shapeOf(name) {
+  if (made[name]) return made[name];
+  const s = SHAPES[name].make();
+  // Every piece keeps its middle and the outer faces it shows: [hull face].
+  s.pieces = s.pieces.map(faces => ({ faces, middle: middle(faces.flat()),
+    shows: faces.map(f => s.hull.findIndex(([n, d]) => f.every(p => Math.abs(dot(n, p) - d) < 1e-6))) }));
+  return made[name] = s;
+}
+const layerAt = (s, axis, point) => {
+  const h = dot(s.axes[axis], point), k = s.cuts.findIndex((c, i) => i && h < c);
+  return k < 0 ? s.cuts.length - 2 : k - 1;
+};
+
+// ---------- Turning. A turn is [axis, first layer, last layer, steps] ----------
+const solvedState = s => s.pieces.map(() => SAME);
+const inLayers = (s, state, i, [axis, lo, hi]) => {
+  const k = layerAt(s, axis, turned(state[i], s.pieces[i].middle));
+  return k >= lo && k <= hi;
+};
+function applyTurn(s, state, turn) {
+  const m = rotation(s.axes[turn[0]], turn[3] * 2 * Math.PI / s.order);
+  return state.map((r, i) => inLayers(s, state, i, turn) ? product(m, r) : r);
+}
+const stateAfter = (s, turns) => turns.reduce((state, t) => applyTurn(s, state, t), solvedState(s));
+// Solved: every colour faces one way. Which way doesn't matter.
+function isSolved(s, state) {
+  const facing = [];
+  return s.pieces.every((p, i) => p.shows.every(h => {
+    if (h < 0) return true;
+    const n = turned(state[i], s.hull[h][0]);
+    facing[h] ||= n;
+    return dot(facing[h], n) > 0.99;
+  }));
+}
+const tidy = (s, steps) => { const q = ((steps % s.order) + s.order) % s.order; return q > s.order / 2 ? q - s.order : q; };
+const back = (s, t) => [t[0], t[1], t[2], tidy(s, -t[3])];
+// Adds a turn to a list of turns, joining it with an earlier turn of the same layers when nothing between them matters.
+function joined(s, turns, turn) {
+  for (let i = turns.length - 1; i >= 0 && turns[i][0] === turn[0]; i--) {
+    if (turns[i][1] !== turn[1] || turns[i][2] !== turn[2]) continue;
+    const steps = tidy(s, turns[i][3] + turn[3]);
+    return steps ? turns.with(i, [...turn.slice(0, 3), steps]) : turns.toSpliced(i, 1);
+  }
+  return [...turns, turn];
+}
+function scramble(s, length, half) {
+  const turns = [], pick = list => Puzzle.shuffle(list)[0];
+  while (turns.length < length) {
+    const axis = pick([...s.axes.keys()]);
+    if (turns.length && turns.at(-1)[0] === axis) continue;
+    turns.push([axis, ...pick(s.turns), pick(half && s.order === 4 ? [1, -1, 2] : [1, -1])]);
+  }
+  return isSolved(s, stateAfter(s, turns)) ? scramble(s, length, half) : turns;
+}
+
+// ---------- Settings ----------
+const NAME = 'quarter-turn';
+const MODES = { Levels: 'Levels', Solve: 'Full solve', Daily: 'Daily' };
+const DAILY = { shapes: ['2x2', '3x3', 'Pyramid'], turns: 4, coins: 20 };
+const LEVEL_COINS = 4, HINT_TURNS = 2, HINT_SECONDS = 20;
+// Level 1 is one turn from solved, levels 2 to 4 are two turns, then 5, 7, 9... levels for every extra turn.
+function levelTurns(level) {
+  let turns = 1;
+  for (let left = level - 1, size = 3; left > 0; left -= size, size += 2) turns++;
+  return turns;
+}
+const targetsFor = turns => [turns, turns + 2, turns + 6];     // most turns for gold, silver and bronze
+const MEDALS = ['Gold', 'Silver', 'Bronze'];
+// Six colours in even steps of brightness, so they can be told apart without seeing the hue.
+const COLORS = ['#ffffff', '#ffd000', '#ff8c1a', '#1fa34a', '#d3202f', '#1f3fd0'];
+const PLASTIC = { black: '#15161b', white: '#e9ebf2', navy: '#1b2c63', gold: '#c9982e' };
+const FRUIT = ['🥥', '🍋', '🍊', '🥝', '🍓', '🫐'];
+const swatch = css => `<span class="swatch" style="background:${css}"></span>`, art = name => swatch(`url(/static/games/quarter-turn/art/${name}.webp) center / cover`);
+const sample = (css, text = '') => `<span style="width:42px;height:42px;background:#15161b;border-radius:6px"><span style="display:grid;place-items:center;width:34px;height:34px;font-size:22px;${css}">${text}</span></span>`;
+const SHELVES = [
+  { key: 'stickers', title: 'Stickers', items: [
+    { id: 'classic', name: 'Classic', price: 0, look: sample('background:#ffd000;border-radius:7px') },
+    { id: 'full', name: 'No borders', price: 30, look: sample('background:#ffd000;width:42px;height:42px;border-radius:6px') },
+    { id: 'dots', name: 'Round', price: 40, look: sample('background:#ffd000;border-radius:50%') },
+    { id: 'gems', name: 'Gems', price: 90, look: sample('background:conic-gradient(#ffd000 25%,#ffe57a 0 50%,#d9ad00 0 75%,#fff0b0 0)') },
+    { id: 'fruit', name: 'Fruit', price: 120, look: sample('background:#ffd000;border-radius:7px', '<span style="background:#fff;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:18px">🍋</span>') },
+    { id: 'royal', name: 'Gold frame', price: 200, look: sample('background:#d3202f;border:4px solid #ffd76a;border-radius:7px') }] },
+  { key: 'plastic', title: 'Plastic', items: [
+    { id: 'black', name: 'Black', price: 0, look: swatch(PLASTIC.black) },
+    { id: 'white', name: 'White', price: 30, look: swatch(PLASTIC.white) },
+    { id: 'navy', name: 'Navy', price: 30, look: swatch(PLASTIC.navy) },
+    { id: 'gold', name: 'Gold', price: 150, look: swatch('linear-gradient(120deg, #c9982e, #ffe39a, #c9982e)') }] },
+  { key: 'room', title: 'Rooms', items: [
+    { id: 'night', name: 'Night', price: 0, look: swatch('radial-gradient(#2a3152, #10131f)') },
+    { id: 'sea', name: 'Deep sea', price: 30, look: swatch('radial-gradient(#12505c, #06191f)') },
+    { id: 'plum', name: 'Plum', price: 30, look: swatch('radial-gradient(#55285c, #1b0a20)') },
+    { id: 'aurora', name: 'Aurora', price: 80, look: art('aurora') },
+    { id: 'neoncity', name: 'City night', price: 100, look: art('neoncity') },
+    { id: 'space', name: 'Space', price: 120, look: art('space') }] },
+];
+Puzzle.applyLooks(SHELVES);
+
+// ---------- State ----------
+const $ = id => document.getElementById(id);
+let game = null, shape = null, state = null, settling = false;
+let symbols = Puzzle.load(`${NAME}-symbols`, true);
+const clock = Puzzle.clock(showClock);
+const levels = () => Puzzle.load(`${NAME}-levels`, {});
+const slot = (mode, name) => `${NAME}-game-${mode}${mode === 'Daily' ? '' : ` ${name}`}`;
+
+// path: turns that lead from solved to where the puzzle is now. Undoing them from the end always solves it.
+function newGame(mode, name) {
+  const day = Puzzle.day(), level = mode === 'Levels' ? levels()[name] || 1 : 0;
+  const make = (length, half) => scramble(shapeOf(name), length, half);
+  let start;
+  if (mode === 'Daily') [name, start] = Puzzle.seeded(`${NAME} ${day}`, () => { name = Puzzle.shuffle(DAILY.shapes)[0]; return [name, make(DAILY.turns)]; });
+  else start = level ? Puzzle.seeded(`${NAME} ${name} level ${level}`, () => make(levelTurns(level))) : make(SHAPES[name].scramble, true);
+  begin({ mode, name, day, level, start, path: start, done: [], turns: 0, hints: 0, won: false, ms: 0 });
+  save();
+}
+function begin(g) {
+  game = g;
+  shape = shapeOf(g.name);
+  state = stateAfter(shape, g.path);
+  spin = null;
+  settling = false;
+  clock.reset(g.ms);
+  useShape(g.name);
+  lookFrom(g.name);
+  draw();
+}
+function save() {
+  if (game) Puzzle.store(slot(game.mode, game.name), { ...game, ms: clock.ms });
+}
+function openGame(mode, name) {        // every mode and shape keeps its own unfinished puzzle
+  save();
+  const old = Puzzle.load(slot(mode, name), null);
+  const good = old && SHAPES[old.name] && Array.isArray(old.path) && (mode === 'Daily' ? old.day === Puzzle.day() : !old.won);
+  if (good) begin(old); else newGame(mode, name);
+  Puzzle.store(`${NAME}-last`, [mode, mode === 'Daily' ? lastShape() : name]);
+}
+const lastShape = () => { const name = Puzzle.load(`${NAME}-last`, [])[1]; return SHAPES[name] ? name : '3x3'; };
+const short = () => game.mode !== 'Solve';
+const needed = () => game.start.length;
+
+// ---------- Playing ----------
+const canPlay = () => game && !game.won && !clock.paused;
+function turnLayers(turn, { from = 0, cost = 1, remember = true } = {}) {   // from: how far it was already dragged, in radians
+  const was = state;
+  state = applyTurn(shape, state, turn);
+  game.path = joined(shape, game.path, turn);
+  if (remember) game.done = [...game.done, turn].slice(-500);
+  game.turns += cost;
+  if (!short()) clock.start();
+  spin = { turn, angle: from - turn[3] * 2 * Math.PI / shape.order, speed: remember === 'slow' ? 2.5 : 11 };
+  settling = true;
+  Puzzle.sound('place');
+  Puzzle.buzz(12);
+  if (isSolved(shape, state) && !isSolved(shape, was)) { game.path = []; win(); }
+  save();
+  draw();
+}
+function undo() {
+  if (!canPlay() || !game.done.length) return;
+  const turn = game.done.at(-1);
+  game.done = game.done.slice(0, -1);
+  turnLayers(back(shape, turn), { remember: false });
+}
+const freeTurns = () => short() ? HINT_TURNS * game.hints : 0;     // what the count goes back to: hints already used still count
+const moved = () => game.done.length > 0 || game.turns > freeTurns();
+async function restart() {
+  if (!canPlay() || !moved()) return;
+  if (!short() && !await Puzzle.ask({ title: 'Back to the start?', text: ['You get the same scramble again. The clock keeps running.'], buttons: [['Go back', true], ['Keep going', false]] })) return;
+  game.path = game.start;
+  game.done = [];
+  game.turns = freeTurns();
+  state = stateAfter(shape, game.path);
+  spin = null;
+  Puzzle.sound('erase');
+  save();
+  draw();
+}
+function hint() {
+  if (!canPlay() || !game.path.length) return;
+  if (!Puzzle.spendHint()) {
+    Puzzle.toast('No hints left. Get more in the shop');
+    return Puzzle.shop(SHELVES);
+  }
+  game.hints++;
+  if (!short()) { clock.start(); clock.add(HINT_SECONDS * 1000); }
+  Puzzle.toast(short() ? `Hint used. Counts as ${HINT_TURNS} turns` : `Hint used. +${HINT_SECONDS} seconds`);
+  turnLayers(back(shape, game.path.at(-1)), { cost: HINT_TURNS, remember: 'slow' });
+}
+async function fresh() {
+  if (game.mode === 'Daily') return game.won ? share() : Puzzle.toast('There is one daily puzzle a day');
+  if (game.mode === 'Levels') return game.won && newGame('Levels', game.name);
+  if (!game.won && game.done.length) {
+    const streak = Puzzle.streak(NAME);
+    if (!await Puzzle.ask({ title: 'Start a new scramble?', text: [streak ? `Giving up this one ends your streak of ${streak}.` : 'Your current one will be lost.'],
+      buttons: [['Start new', true], ['Keep playing', false]] })) return;
+    Puzzle.endStreak(NAME);
+  }
+  newGame('Solve', game.name);
+}
+const turnsText = n => `${n} ${n === 1 ? 'turn' : 'turns'}`;
+async function win() {
+  const mine = game, { mode, name, level } = mine;
+  mine.won = true;
+  clock.stop();
+  // The shared reward counts milliseconds, so in the short puzzles one turn is one second.
+  const result = mode === 'Solve' ? Puzzle.reward(NAME, `${name} solve`, clock.ms, SHAPES[name].targets, SHAPES[name].coins)
+    : mode === 'Daily' ? Puzzle.reward(NAME, 'Daily', mine.turns * 1000, targetsFor(needed()), DAILY.coins, mine.day)
+    : Puzzle.reward(NAME, `${name} level ${level}`, mine.turns * 1000, targetsFor(needed()), LEVEL_COINS);
+  if (level) Puzzle.store(`${NAME}-levels`, { ...levels(), [name]: level + 1 });
+  await new Promise(r => setTimeout(r, 450));
+  Puzzle.sound('win');
+  Puzzle.buzz([40, 60, 40]);
+  Puzzle.confetti();
+  await new Promise(r => setTimeout(r, 850));
+  if (game !== mine || document.querySelector('dialog[open]')) return;
+  const answer = await Puzzle.ask({
+    title: result.medal ? `${result.medal} medal!` : 'Solved!',
+    text: [mode === 'Solve' ? `${name} solved in ${Puzzle.time(clock.ms)} and ${turnsText(mine.turns)}.`
+      : `${level ? `Level ${level}` : "Today's puzzle"} solved in ${turnsText(mine.turns)}. It can be done in ${needed()}.`, result.line,
+      ...(result.old ? [result.record ? 'New best!' : `Your best is ${mode === 'Solve' ? Puzzle.time(result.old) : turnsText(result.old / 1000)}.`] : []),
+      `Win streak: ${result.run}.${mode === 'Daily' ? ` Days in a row: ${result.days}.` : ''}`],
+    buttons: mode === 'Daily' ? [['Share result', 'share'], ['Close', null]] : [[level ? 'Next level' : 'New scramble', 'next'], ['Look at it', null]],
+  });
+  if (answer === 'share') share();
+  if (answer === 'next' && game === mine) newGame(mode, name);
+}
+const share = () => Puzzle.share(`Quarter Turn daily ${game.day} (${game.name}): solved in ${turnsText(game.turns)}. Can you beat it? ${location.origin}/games/quarter-turn/`);
+
+// ---------- 3D view ----------
+const canvas = $('view'), FAR = 9;            // FAR: distance from the eye to the middle of the puzzle
+let gl = null, program, places, mesh = {}, current = null, view = SAME, spin = null, queued = false, lastFrame = 0;
+const TILE = 256;                             // pixels per sticker picture: squares on the first row, triangles on the second
+function setup() {
+  gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+  if (!gl) return false;
+  const part = (type, code) => { const p = gl.createShader(type); gl.shaderSource(p, code); gl.compileShader(p); gl.attachShader(program, p); };
+  program = gl.createProgram();
+  part(gl.VERTEX_SHADER, `attribute vec3 point, normal; attribute vec2 spot; uniform mat3 turn; uniform vec4 lens; uniform float glow; varying vec2 at; varying float light;
+    void main() { vec3 p = turn * point; vec3 n = turn * normal; at = spot; light = glow * (0.86 + 0.14 * dot(n, normalize(vec3(-0.35, 0.7, 0.62))));
+      float away = lens.z - p.z; gl_Position = vec4(p.x * lens.x, p.y * lens.y, (away - lens.z) * 0.25 * away, away); }`);
+  part(gl.FRAGMENT_SHADER, `precision mediump float; varying vec2 at; varying float light; uniform sampler2D picture;
+    void main() { gl_FragColor = vec4(texture2D(picture, at).rgb * light, 1.0); }`);
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  places = {};
+  for (const n of ['turn', 'lens', 'glow']) places[n] = gl.getUniformLocation(program, n);
+  for (const n of ['point', 'normal', 'spot']) { places[n] = gl.getAttribLocation(program, n); gl.enableVertexAttribArray(places[n]); }
+  gl.enable(gl.DEPTH_TEST);
+  mesh = {};
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  paint();
+  return true;
+}
+// Draws the sticker pictures for the chosen stickers, plastic and symbols.
+function paint() {
+  if (!gl) return;
+  const sheet = document.createElement('canvas'), c = sheet.getContext('2d'), look = document.documentElement.dataset;
+  sheet.width = TILE * 8;
+  sheet.height = TILE * 2;
+  c.fillStyle = PLASTIC[look.plastic];
+  c.fillRect(0, 0, sheet.width, sheet.height);
+  for (let row = 0; row < 2; row++) COLORS.forEach((color, i) => {
+    c.save();
+    c.translate(i * TILE, row * TILE);
+    c.beginPath();
+    c.rect(0, 0, TILE, TILE);
+    c.clip();
+    sticker(c, color, i, row === 1, look.stickers);
+    c.restore();
+  });
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+}
+const CORNERS = { 4: [[0, 0], [1, 0], [1, 1], [0, 1]], 3: [[0.5, 0.02], [0.98, 0.851], [0.02, 0.851]] };   // where a face's corners sit in its picture
+function sticker(c, color, i, triangle, look) {
+  const mid = triangle ? [0.5, 0.574] : [0.5, 0.5], size = triangle ? 0.19 : 0.27;
+  const outline = (inset, round) => {        // the face's own shape, a bit smaller and with round corners
+    const p = CORNERS[triangle ? 3 : 4].map(q => q.map((v, k) => (mid[k] + (v - mid[k]) * (1 - inset)) * TILE));
+    c.beginPath();
+    c.moveTo((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2);
+    p.forEach((_, k) => { const a = p[(k + 1) % p.length], b = p[(k + 2) % p.length]; c.arcTo(...a, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, round * TILE); });
+    c.closePath();
+  };
+  c.fillStyle = color;
+  if (look === 'full') c.fillRect(0, 0, TILE, TILE);
+  else if (look === 'dots') { c.beginPath(); c.arc(mid[0] * TILE, mid[1] * TILE, (triangle ? 0.26 : 0.45) * TILE, 0, 7); c.fill(); }
+  else { outline(0.08, look === 'gems' ? 0.02 : 0.12); c.fill(); }
+  if (look === 'gems') {                     // slightly lighter and darker facets around a flat middle
+    c.save();
+    c.clip();
+    const p = CORNERS[triangle ? 3 : 4];
+    p.forEach((a, k) => {
+      const b = p[(k + 1) % p.length];
+      c.fillStyle = ['#ffffff55', '#00000018', '#00000033', '#ffffff22'][k];
+      c.beginPath();
+      for (const q of [a, b, mid]) c.lineTo(q[0] * TILE, q[1] * TILE);
+      c.fill();
+    });
+    c.restore();
+    outline(0.42, 0.02);
+    c.fillStyle = color;
+    c.fill();
+  }
+  if (look === 'royal') { outline(0.1, 0.1); c.lineWidth = TILE * 0.07; c.strokeStyle = '#ffd76a'; c.stroke(); c.lineWidth = TILE * 0.015; c.strokeStyle = '#6b4a00'; c.stroke(); }
+  const x = mid[0] * TILE, y = mid[1] * TILE, r = size * TILE * 0.8;
+  if (look === 'fruit') {
+    c.fillStyle = '#ffffff';                 // a white plate, so the fruit shows up on any colour
+    c.beginPath();
+    c.arc(x, y, r * 1.5, 0, 7);
+    c.fill();
+    c.font = `${r * 2.2}px sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#000';
+    c.fillText(FRUIT[i], x, y + r * 0.1);
+  } else if (symbols) {                      // ring, star, triangle, square, cross and diamond
+    c.fillStyle = c.strokeStyle = i < 4 ? '#14161d' : '#ffffff';
+    const shapeOfSymbol = [
+      () => { c.arc(x, y, r * 0.75, 0, 7); },
+      () => { for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, d = k % 2 ? 0.45 : 1.05; c.lineTo(x + Math.cos(a) * r * d, y + Math.sin(a) * r * d); } },
+      () => { for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 - Math.PI / 2; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } },
+      () => { c.rect(x - r * 0.7, y - r * 0.7, r * 1.4, r * 1.4); },
+      () => { c.rect(x - r * 0.28, y - r * 0.95, r * 0.56, r * 1.9); c.rect(x - r * 0.95, y - r * 0.28, r * 1.9, r * 0.56); },
+      () => { for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } },
+    ][i];
+    c.beginPath();
+    shapeOfSymbol();
+    c.closePath();
+    if (i) c.fill(); else { c.lineWidth = r * 0.42; c.stroke(); }
+  }
+}
+// Turns a shape into triangles: every piece gets its faces, a little smaller, joined by slanted edges and corners.
+function useShape(name) {
+  if (!gl) return;
+  if (!mesh[name]) {
+    const s = shapeOf(name), data = [], parts = [], plain = [7.5 / 8, 0.25];
+    for (const { faces, middle: c, shows } of s.pieces) {
+      const first = data.length / 8, corners = new Map(), edges = new Map();
+      const near = p => plus(c, plus(p, c, -1), 0.985), key = p => p.map(v => Math.round(v * 1e4)).join();
+      const fill = (points, spots) => {
+        const m = middle(points), flat = points.length > 2 ? cross(plus(points[1], points[0], -1), plus(points[2], points[0], -1)) : [0, 0, 1];
+        const n = times(unit(flat), dot(flat, plus(m, c, -1)) < 0 ? -1 : 1);
+        for (let k = 1; k < points.length - 1; k++) for (const j of [0, k, k + 1]) data.push(...points[j], ...n, ...(spots ? spots[j] : plain));
+      };
+      faces.forEach((face, f) => {
+        const m = middle(face), small = face.map(p => near(plus(m, plus(p, m, -1), 0.9)));
+        const color = shows[f] < 0 ? -1 : s.colors[shows[f]], triangle = face.length === 3;
+        fill(small, color < 0 ? null : CORNERS[face.length].map(([u, v]) => [(color + 0.01 + u * 0.98) / 8, ((triangle ? 1 : 0) + 0.01 + v * 0.98) / 2]));
+        face.forEach((p, k) => {
+          const a = key(p), b = key(face[(k + 1) % face.length]), edge = [a, b].sort().join('|');
+          const ends = a < b ? [small[k], small[(k + 1) % face.length]] : [small[(k + 1) % face.length], small[k]];
+          if (edges.has(edge)) fill([...edges.get(edge), ends[1], ends[0]]); else edges.set(edge, ends);
+          if (!corners.has(a)) corners.set(a, { p, points: [] });
+          corners.get(a).points.push(small[k]);
+        });
+      });
+      for (const { p, points } of corners.values()) {       // put the corner's points in order around it
+        const out = unit(plus(p, c, -1)), m = middle(points), u = unit(plus(points[0], m, -1)), v = cross(out, u);
+        const angle = q => Math.atan2(dot(plus(q, m, -1), v), dot(plus(q, m, -1), u));
+        fill(points.sort((a, b) => angle(a) - angle(b)));
+      }
+      parts.push([first, data.length / 8 - first]);
+    }
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    mesh[name] = { buffer, parts };
+  }
+  current = mesh[name];
+  gl.bindBuffer(gl.ARRAY_BUFFER, current.buffer);
+  gl.vertexAttribPointer(places.point, 3, gl.FLOAT, false, 32, 0);
+  gl.vertexAttribPointer(places.normal, 3, gl.FLOAT, false, 32, 12);
+  gl.vertexAttribPointer(places.spot, 2, gl.FLOAT, false, 32, 24);
+}
+function lookFrom(name) {                     // the starting view: three faces of a cube, two of the pyramid
+  view = name === 'Pyramid' ? product(rotation([1, 0, 0], 0.22), rotation([0, 1, 0], 0.14)) : product(rotation([1, 0, 0], 0.5), rotation([0, 1, 0], -0.62));
+  refresh();
+}
+function lens() {                             // how many pixels one unit takes up at the middle of the puzzle
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  return { w, h, zoom: Math.min(w, h) * 0.9 / 2 / 1.72 * FAR, lift: 0 };
+}
+function onScreen(p) {                        // a point of the puzzle to pixels on the canvas
+  const q = turned(view, p), { w, h, zoom } = lens();
+  return [w / 2 + q[0] * zoom / (FAR - q[2]), h / 2 - q[1] * zoom / (FAR - q[2])];
+}
+function refresh() {
+  if (!queued) { queued = true; requestAnimationFrame(frame); }
+}
+function frame(now) {
+  queued = false;
+  const seconds = Math.min(0.05, (now - lastFrame) / 1000 || 0.016);
+  lastFrame = now;
+  if (settling && spin) {
+    const step = spin.speed * seconds;
+    spin.angle = Math.abs(spin.angle) <= step ? 0 : spin.angle - Math.sign(spin.angle) * step;
+    if (!spin.angle) { spin = null; settling = false; } else refresh();
+  }
+  render();
+}
+function render() {
+  if (!gl || !current || !state) return;
+  const { w, h, zoom } = lens(), sharp = Math.min(devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) { canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp); }
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniform4f(places.lens, zoom * 2 / w, zoom * 2 / h, FAR, 0);
+  const extra = spin && rotation(shape.axes[spin.turn[0]], spin.angle);
+  current.parts.forEach(([first, count], i) => {
+    const moving = spin && inLayers(shape, state, i, spin.turn);
+    const m = product(view, moving ? product(extra, state[i]) : state[i]);
+    gl.uniformMatrix3fv(places.turn, false, [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]);
+    gl.uniform1f(places.glow, spin && !moving ? 0.55 : 1);       // the row you turn stays bright, the rest dims
+    gl.drawArrays(gl.TRIANGLES, first, count);
+  });
+}
+
+// ---------- Dragging ----------
+// Where a tap meets the outside of the puzzle: the point and the face's direction, or null beside it.
+function touched(x, y) {
+  const { w, h, zoom } = lens(), flip = [view[0], view[3], view[6], view[1], view[4], view[7], view[2], view[5], view[8]];
+  const eye = turned(flip, [0, 0, FAR]), ray = turned(flip, [(x - w / 2) / zoom, (h / 2 - y) / zoom, -1]);
+  let enter = 0, leave = Infinity, face = null;
+  for (const [n, d] of shape.hull) {
+    const speed = dot(n, ray), t = (d - dot(n, eye)) / speed;
+    if (speed < 0) { if (t > enter) { enter = t; face = n; } } else leave = Math.min(leave, t);
+  }
+  return face && enter < leave ? { point: plus(eye, ray, enter), face } : null;
+}
+// The layer whose turning follows the finger best. along: pixels on the screen for one radian.
+function chooseTurn(hit, dx, dy) {
+  let best = null, most = 0;
+  shape.axes.forEach((axis, i) => {
+    if (Math.abs(dot(axis, hit.face)) > 0.9) return;
+    const way = unit(cross(axis, hit.face)), a = onScreen(hit.point), b = onScreen(plus(hit.point, way, 0.05));
+    const along = [(b[0] - a[0]) / 0.05, (b[1] - a[1]) / 0.05], size = Math.hypot(...along);
+    const match = Math.abs(along[0] * dx + along[1] * dy) / size / Math.hypot(dx, dy);
+    if (match > most) { most = match; best = { turn: [i, ...shape.grab(layerAt(shape, i, hit.point)), 0], along, size }; }
+  });
+  return best;
+}
+const fingers = new Map();
+let drag = null;                              // { x, y, hit, grip } for a row, or { look: true } for turning the whole puzzle
+const spot = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function letGo(e, keep = true) {
+  const d = drag;
+  drag = null;
+  canvas.classList.remove('turning');
+  if (!d?.grip) return;
+  const step = 2 * Math.PI / shape.order, angle = spin ? spin.angle : 0;
+  const quick = e && performance.now() - d.since < 260 && Math.abs(angle) > step * 0.12;      // a flick is enough
+  const near = Math.round(angle / step), steps = !keep ? 0 : near || (quick || Math.abs(angle) > step * 0.33 ? Math.sign(angle) : 0);
+  if (tidy(shape, steps) && canPlay()) return turnLayers([...d.grip.turn.slice(0, 3), tidy(shape, steps)], { from: angle - (steps - tidy(shape, steps)) * step });
+  spin = { ...spin, angle: angle - steps * step, speed: 11 };
+  settling = true;
+  refresh();
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!game) return;
+  e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  fingers.set(e.pointerId, spot(e));
+  const [x, y] = spot(e);
+  if (fingers.size > 1) { letGo(null, false); drag = { look: true, id: e.pointerId, x, y }; return; }   // two fingers always turn the whole puzzle
+  if (settling) { spin = null; settling = false; }
+  const hit = e.button === 2 ? null : touched(x, y);
+  drag = { id: e.pointerId, x, y, hit, look: !hit || !canPlay(), since: performance.now() };
+  canvas.classList.add('turning');
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const [x, y] = spot(e), dx = x - drag.x, dy = y - drag.y;
+  if (drag.look) {
+    view = product(product(rotation([0, 1, 0], dx * 0.011), rotation([1, 0, 0], dy * 0.011)), view);
+    drag.x = x;
+    drag.y = y;
+    return refresh();
+  }
+  if (!drag.grip) {
+    if (Math.hypot(dx, dy) < 9) return;
+    drag.grip = chooseTurn(drag.hit, dx, dy);
+  }
+  const { turn, along, size } = drag.grip;
+  spin = { turn, angle: (dx * along[0] + dy * along[1]) / size / size };
+  refresh();
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
+  fingers.delete(e.pointerId);
+  if (drag?.id === e.pointerId) letGo(e, type === 'pointerup');
+});
+canvas.addEventListener('dblclick', e => { if (!touched(...spot(e))) lookFrom(game.name); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('webglcontextlost', e => e.preventDefault());       // phones drop the picture while the game is in the background
+canvas.addEventListener('webglcontextrestored', () => { setup(); useShape(game.name); refresh(); });
+new ResizeObserver(refresh).observe(canvas);
+
+// ---------- Screen ----------
+const button = (place, label, onClick) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  b.onclick = onClick;
+  $(place).append(b);
+  return b;
+};
+const modeButtons = Object.entries(MODES).map(([mode, label]) => Object.assign(button('modes', label, () => { if (mode !== game.mode) { Puzzle.sound('tap'); openGame(mode, lastShape()); } }), { mode }));
+const shapeButtons = Object.keys(SHAPES).map(name => button('shapes', name, () => {
+  if (game.mode === 'Daily') return Puzzle.toast(`Today's shape is ${game.name}`);
+  if (name !== game.name) { Puzzle.sound('tap'); openGame(game.mode, name); }
+}));
+const action = (id, image, label, onClick) => {
+  $(id).innerHTML = `${image.startsWith('<') ? `<svg viewBox="0 0 24 24" aria-hidden="true">${image}</svg>` : Puzzle.icon(image)}<span>${label}</span>`;
+  $(id).onclick = () => { if (game) onClick(); };
+};
+action('undo', 'undo', 'Undo', undo);
+action('restart', '<path d="M4 4v6h6M4.500 10a8.500 8.500 0 1 1-.8 5"/>', 'Restart', restart);
+action('hint', 'hint', 'Hint', hint);
+action('marks', '<path d="M12 3l3 6H9ZM4 14h7v7H4Z"/><circle cx="17.500" cy="17.500" r="3.500"/>', 'Symbols', () => {
+  symbols = !symbols;
+  Puzzle.store(`${NAME}-symbols`, symbols);
+  Puzzle.sound('tap');
+  paint();
+  draw();
+});
+action('fresh', 'fresh', 'New', fresh);
+$('shop').onclick = () => Puzzle.shop(SHELVES);
+addEventListener('puzzle-shop', () => { paint(); draw(); });
+$('clock').onclick = $('cover').onclick = () => { if (clock.running) { clock.pause(!clock.paused); draw(); } };
+function showClock() {
+  if (!game) return;
+  $('clock').innerHTML = `${Puzzle.icon(clock.paused ? 'play' : 'pause')}${Puzzle.time(clock.ms)}`;
+  $('clock').setAttribute('aria-label', `${clock.paused ? 'Continue' : 'Pause'}, time ${Puzzle.time(clock.ms)}`);
+}
+function draw() {
+  if (!game) return;
+  const { mode, name, level, turns, won } = game;
+  modeButtons.forEach(b => b.setAttribute('aria-pressed', b.mode === mode));
+  shapeButtons.forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
+  const show = (k, title, value) => { $(`name${k}`).textContent = title; $(`stat${k}`).textContent = value; };
+  $('shop').innerHTML = `Shop<br><i class="coin"></i>${Puzzle.coins()}`;
+  $('shop').setAttribute('aria-label', `Shop, ${Puzzle.coins()} coins`);
+  $('clock').hidden = short();
+  if (short()) {
+    const medal = targetsFor(needed()).findIndex(t => turns <= t);
+    show(1, mode === 'Daily' ? 'Streak' : 'Level', mode === 'Daily' ? Puzzle.streak(NAME) : level);
+    show(2, 'Turns', `${turns} of ${needed()}`);
+    show(3, 'Medal', MEDALS[medal] || 'None');
+  } else {
+    const best = Puzzle.bestFor(NAME, `${name} solve`), [next, target] = Puzzle.goal(best, SHAPES[name].targets);
+    show(1, 'Turns', turns);
+    show(2, 'Best', Puzzle.time(best));
+    show(3, next, target);
+  }
+  $('undo').disabled = won || !game.done.length;
+  $('restart').disabled = won || !moved();
+  $('hint').disabled = won;
+  $('hint').lastChild.textContent = `Hint ${Puzzle.hints()}`;
+  $('marks').setAttribute('aria-pressed', symbols);
+  $('fresh').hidden = mode === 'Levels' && !won;
+  $('fresh').lastChild.textContent = mode === 'Daily' ? 'Share' : mode === 'Levels' ? 'Next' : 'New';
+  $('fresh').disabled = mode === 'Daily' && !won;
+  $('cover').hidden = !clock.paused;
+  showClock();
+  refresh();
+}
+addEventListener('keydown', e => {
+  if (!game || document.querySelector('dialog[open]')) return;
+  const look = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key], key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && key === 'z') undo();
+  else if (e.ctrlKey || e.metaKey || e.altKey) return;
+  else if (look) { view = product(rotation([...look, 0], 0.2), view); refresh(); }
+  else if (key === 'u') undo();
+  else if (key === 'h') hint();
+  else if (key === 'p') $('clock').click();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return save();
+  if (game?.mode === 'Daily' && game.day !== Puzzle.day() && (game.won || !game.done.length) && !document.querySelector('dialog[open]')) openGame('Daily', lastShape());
+});
+addEventListener('pagehide', save);
+Puzzle.toolbar($('tools'), { help: () => Puzzle.ask({ title: 'How to play', text: [
+  'Turn the rows until every side has a single colour.',
+  'Drag a row to turn it: the row you hold stays bright.\nDrag beside the puzzle, or use two fingers, to look around it.\nDouble-tap beside it to go back to the first view.',
+  'Levels start one turn away from solved and get harder slowly, so you never need to know any tricks. Use as few turns as you can for gold. Undo counts as a turn, but Restart is free.',
+  'Full solve is a properly mixed puzzle against the clock. The daily is a short puzzle that is the same for everyone.',
+  `A hint makes the next right turn for you. It counts as ${HINT_TURNS} turns, or ${HINT_SECONDS} seconds in a full solve.`,
+  'Every colour also has its own symbol. The Symbols button turns them on or off. Coins, hints and tunes are shared with the other puzzle games.'], buttons: [['Got it', true]] }) });
+if (setup()) {
+  const [mode] = Puzzle.load(`${NAME}-last`, ['Levels']);
+  openGame(MODES[mode] ? mode : 'Levels', lastShape());
+} else Puzzle.ask({ title: "Your browser can't show this game", text: ['It needs 3D graphics (WebGL). Try another browser, or turn on hardware acceleration in its settings.'], buttons: [['OK', true]] });
+</script>
+</body>
+</html>
