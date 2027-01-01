@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shootaround</title>
+<meta name="theme-color" content="#14161c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="/static/games/shared/puzzle.css?v=2">
+<style>
+  :root {
+    --page: #14161c; --text: #f6f7fa; --panel: #2a2f3a; --hover: #3b4352; --sheet: #1d212a;
+    --accent: #ffb02e; --on-accent: #221500; --focus: #fff3d6; --glass: #0c0e13d0;
+  }
+  :root[data-theme="light"] .dialog { --text: #1b1f27; --panel: #fff; --hover: #dfe3ea; --sheet: #f1f3f7; --accent: #b25a00; --on-accent: #fff; --focus: #b25a00; }
+  body { touch-action: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .top { position: fixed; left: 0; right: 0; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px; pointer-events: none; }
+  .top > * { pointer-events: auto; }
+  .group { display: flex; align-items: center; min-height: 46px; border-radius: 14px; background: var(--glass); }
+  .group button { min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: none; font-size: 16px; white-space: nowrap; }
+  .group button:hover { background: var(--hover); }
+  .group button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .tools { margin-left: auto; }
+  .tools .tool { width: 40px; padding: 0; }
+  /* this game has one look, so there is no light and dark button */
+  .tools .tool:nth-child(2) { display: none; }
+  .stats { flex: 0 1 auto; gap: 14px; padding: 2px 14px; font-size: 15px; justify-content: flex-start; }
+  .stats b { display: block; font-size: 20px; line-height: 1.1; }
+  .call { position: fixed; left: 50%; top: 84px; z-index: 2; transform: translate(-50%, 0) scale(.8); max-width: 94vw; padding: 6px 20px; border-radius: 16px; background: var(--glass); color: #fff;
+    font-size: clamp(24px, 6vmin, 42px); line-height: 1.15; font-weight: 800; text-align: center; white-space: nowrap; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; }
+  .call small { display: block; font-size: .55em; font-weight: 600; }
+  .call--on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .call--good { background: #ffb02e; color: #221500; }
+  .call--bad { background: #10131af0; box-shadow: inset 0 0 0 3px #fff; }
+  .meter { position: fixed; z-index: 2; width: 26px; height: 132px; margin: -66px 0 0 -13px; border: 3px solid #fff; border-radius: 13px; background: #0b0d12e0; overflow: hidden; pointer-events: none; }
+  .meter i { position: absolute; left: 0; right: 0; background: #2ee66b; }
+  .meter u { position: absolute; left: -3px; right: -3px; height: 7px; margin-bottom: -3px; background: #fff; box-shadow: 0 0 0 2px #000; }
+  .pad { position: fixed; z-index: 2; right: calc(12px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 222px; height: 206px; pointer-events: none; }
+  .pad button { position: absolute; display: grid; place-items: center; border: 3px solid #ffffffb0; border-radius: 50%; background: #0c0e13b0; color: #fff; font-size: 17px; font-weight: 800; pointer-events: auto; touch-action: none; }
+  .pad button.on { background: #fff; color: #111; }
+  #shoot { right: 0; bottom: 0; width: 112px; height: 112px; border-color: #ffb02e; font-size: 21px; }
+  #turbo { right: 124px; bottom: 4px; width: 82px; height: 82px; }
+  #cross { right: 92px; bottom: 100px; width: 82px; height: 82px; }
+  #return { right: 6px; bottom: 124px; width: 72px; height: 72px; }
+  .stick { position: fixed; z-index: 2; width: 128px; height: 128px; margin: -64px 0 0 -64px; border: 3px solid #ffffff90; border-radius: 50%; background: #0c0e1370; pointer-events: none; }
+  .stick i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: #ffffffd0; }
+  .stick--rest { left: 88px; bottom: 30px; margin: 0 0 0 -64px; opacity: .6; }
+  .keys { position: fixed; z-index: 1; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; max-width: calc(100vw - 260px); padding: 8px 14px; border-radius: 14px; background: var(--glass); font-size: 16px; }
+  .keys b { display: inline-block; min-width: 26px; padding: 0 7px; border-radius: 6px; background: #fff; color: #14161c; text-align: center; }
+  body:not(.touch) .stick, body:not(.touch) .pad, body.touch .keys { display: none; }
+  .dialog { font-size: 18px; }
+  .dialog p { white-space: pre-line; }
+  .shop h3 { font-size: 18px; } .item, .item small { font-size: 16px; }
+  .toast { width: max-content; font-size: 18px; top: 176px; }
+  .you label { display: grid; gap: 4px; margin: 12px 0; }
+  .you input { height: 48px; padding: 0 12px; border: 2px solid var(--accent); border-radius: 12px; background: var(--page); color: #f6f7fa; font: inherit; font-size: 20px; user-select: text; -webkit-user-select: text; }
+  .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+  .picks button { min-width: 48px; height: 48px; padding: 0 12px; border: 3px solid transparent; border-radius: 12px; background: var(--hover); font-size: 16px; }
+  .picks button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px var(--accent); }
+  @media (max-width: 620px) { .top { gap: 5px; } .group button { padding: 0 10px; } .stats { order: 5; } .call { top: 128px; } .toast { top: 210px; } }
+  @media (max-height: 420px) { .pad { transform: scale(.86); transform-origin: right bottom; } .keys { font-size: 14px; } .call { top: 64px; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A basketball gym with a hoop and your player"></canvas>
+<header class="top">
+  <div class="group" role="group" aria-label="Mode" id="modes"></div>
+  <div class="group"><button id="shop" type="button"></button><button id="you" type="button">Player</button><button id="camera" type="button">Camera</button></div>
+  <div class="group stats" id="stats"></div>
+  <div class="group tools" id="tools"></div>
+</header>
+<div class="call" id="call" role="status"></div>
+<div class="meter" id="meter" hidden><i></i><u></u></div>
+<div class="stick stick--rest" id="stick"><i></i></div>
+<div class="pad" id="pad">
+  <button id="shoot" type="button">SHOOT</button><button id="turbo" type="button">TURBO</button><button id="cross" type="button">CROSS</button><button id="return" type="button">BALL</button>
+</div>
+<div class="keys" id="keys"><span><b>Arrows</b> move</span><span><b>Shift</b> turbo</span><span><b>Space</b> hold, let go at the top</span><span><b>C</b> crossover</span><span><b>R</b> ball back</span></div>
+<script src="/static/games/shared/puzzle.js?v=3"></script>
+<script src="play.js?v=1"></script>
+<script src="draw.js?v=1"></script>
+<script>
+// ---------- Settings ----------
+const NAME = 'shootaround', CONTEST = 60, MEDALS = [[40, 'Gold', 20], [28, 'Silver', 12], [16, 'Bronze', 7]];
+const swatch = css => `<span class="swatch" style="background:${css}"></span>`, dot = css => `<span style="width:40px;height:40px;border-radius:50%;background:${css}"></span>`;
+const SHOES = { white: ['#f3f3f1', '#c9ccd2'], black: ['#1d1f25', '#f2f2f2'], red: ['#c8102e', '#ffffff'], volt: ['#d7f205', '#15171c'], gold: ['#e7b32b', '#fff7df'] };
+const SHELVES = [
+  { key: 'jersey', title: 'Jerseys', items: [['red', 'Red', 0], ['blue', 'Blue', 20], ['white', 'White', 20], ['green', 'Green', 20], ['black', 'Black', 40], ['purple', 'Purple', 40], ['gold', 'Gold', 80]]
+    .map(([id, name, price]) => ({ id, name, price, look: swatch(`linear-gradient(${Draw.JERSEYS[id][0]} 70%, ${Draw.JERSEYS[id][2]} 70%)`) })) },
+  { key: 'shoes', title: 'Shoes', items: [['white', 'White', 0], ['black', 'Black', 20], ['red', 'Red', 30], ['volt', 'Volt', 60], ['gold', 'Gold', 100]]
+    .map(([id, name, price]) => ({ id, name, price, look: swatch(`linear-gradient(${SHOES[id][0]} 70%, ${SHOES[id][1]} 70%)`) })) },
+  { key: 'hoopball', title: 'Balls', items: [['orange', 'Classic', 0], ['street', 'Street', 20], ['tricolor', 'Red, white, blue', 50], ['black', 'Black', 50], ['gold', 'Golden', 120]]
+    .map(([id, name, price]) => ({ id, name, price, look: dot(id === 'tricolor' ? 'linear-gradient(90deg,#c8102e 33%,#f4f4f2 33% 66%,#1d52b8 66%)' : Draw.BALLS[id][0]) })) },
+  { key: 'court', title: 'Courts', items: [['maple', 'Maple', 0], ['street', 'Blue key', 30], ['mint', 'Green key', 30], ['royal', 'Royal', 60], ['night', 'Dark wood', 90]]
+    .map(([id, name, price]) => ({ id, name, price, look: swatch(`linear-gradient(90deg,${Draw.COURTS[id][0]} 30%,${Draw.COURTS[id][1]} 30% 70%,${Draw.COURTS[id][0]} 70%)`) })) },
+];
+Puzzle.applyLooks(SHELVES);
+Puzzle.music('street');
+const SKINS = ['#f2cfb0', '#dba97e', '#b97d50', '#8d5a36', '#6a4128', '#472b1b'], HAIRS = ['#17120f', '#4a2d1a', '#a8763a', '#d9c07a', '#8a8a8f', '#b3401f'];
+const CUTS = { short: 'Short', fade: 'Fade', afro: 'Afro', band: 'Headband', bald: 'Bald' };
+const you = { name: '', number: '23', skin: SKINS[3], hair: HAIRS[0], cut: 'short', sleeve: false, ...Puzzle.load(`${NAME}-you`, {}) };
+const looks = () => { const d = document.documentElement.dataset; return { ...you, jersey: d.jersey, shoe: SHOES[d.shoes].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)), ball: d.hoopball, court: d.court }; };
+let worn = '';
+function dress() {                     // only repaints when something really changed
+  const l = looks(), key = JSON.stringify(l);
+  if (key !== worn && art) { worn = key; art.dress(l); }
+}
+
+// ---------- Sounds: made here, with the echo of an empty gym ----------
+const $ = id => document.getElementById(id);
+let echo = null, hiss = null;
+function room() {
+  const ac = Puzzle.audio;
+  if (!ac || !Puzzle.load('puzzle-sound', true)) return null;
+  if (!echo) {
+    const length = ac.sampleRate * 1.3, wave = ac.createBuffer(2, length, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = wave.getChannelData(ch); for (let i = 0; i < length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3.2; }
+    hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const far = ac.createConvolver(), wet = ac.createGain(), out = ac.createDynamicsCompressor();
+    far.buffer = wave; wet.gain.value = 0.22;
+    echo = ac.createGain();
+    echo.connect(out); echo.connect(far).connect(wet).connect(out); out.connect(ac.destination);
+  }
+  return ac;
+}
+function tone(from, to, length, volume, type = 'sine', wait = 0) {
+  const ac = room();
+  if (!ac) return;
+  const t = ac.currentTime + wait, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+  g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.0005, t + length);
+  o.connect(g).connect(echo); o.start(t); o.stop(t + length);
+}
+function rush(freq, width, length, volume, kind = 'bandpass') {
+  const ac = room();
+  if (!ac) return;
+  const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = hiss; f.type = kind; f.frequency.value = freq; f.Q.value = width;
+  g.gain.setValueAtTime(0.0005, t); g.gain.linearRampToValueAtTime(volume, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + length);
+  s.connect(f).connect(g).connect(echo); s.start(t, Math.random() * 0.5, length + 0.05);
+}
+const SOUNDS = {
+  floor: hard => { const v = Math.min(0.75, 0.1 * hard); tone(155, 62, 0.13, v); tone(430, 210, 0.04, v * 0.35, 'triangle'); rush(900, 1, 0.04, v * 0.3); },
+  wall: hard => tone(120, 60, 0.12, Math.min(0.5, 0.08 * hard)),
+  rim: hard => { const v = Math.min(0.32, 0.06 * hard); for (const f of [418, 667, 1120]) tone(f, f * 0.99, 0.34, v * (f > 1000 ? 0.4 : 1), 'triangle'); },
+  board: hard => { const v = Math.min(0.5, 0.1 * hard); tone(210, 130, 0.16, v, 'triangle'); rush(500, 2, 0.07, v * 0.6); },
+  net: () => { rush(3600, 0.8, 0.24, 0.5); rush(1700, 1, 0.16, 0.24); },
+  squeak: () => { const f = 1500 + Math.random() * 700; tone(f, f * 1.25, 0.09, 0.06, 'sawtooth'); },
+  step: run => tone(95, 55, 0.05, 0.05 + run * 0.08),
+  catch: () => { rush(1300, 1, 0.05, 0.25); tone(190, 120, 0.05, 0.25); },
+  dunk: () => { tone(92, 38, 0.5, 0.95); rush(700, 0.7, 0.28, 0.5); for (const f of [298, 447, 803]) tone(f, f * 0.96, 0.8, 0.2, 'triangle'); },
+  land: hard => tone(85, 45, 0.1, 0.16 * hard),
+  cheer: () => [523, 659, 784].forEach((f, i) => tone(f, f, 0.16, 0.12, 'triangle', i * 0.07)),
+  buzzer: () => { tone(196, 194, 0.9, 0.3, 'sawtooth'); tone(247, 245, 0.9, 0.2, 'square'); },
+  beep: () => tone(660, 660, 0.14, 0.2, 'triangle'),
+};
+const play = (name, value) => SOUNDS[name]?.(value);
+
+// ---------- The game ----------
+let mode = 'Practice', made = 0, tries = 0, streak = 0, points = 0, left = 0, wait = 0, slow = 1, bend = 0, bendSpeed = 0, shake = 0, idle = 0, over = false;
+const bests = () => Puzzle.load(`${NAME}-best`, { streak: 0, contest: 0 });
+const keepBest = (name, value) => { const b = bests(); if (value > b[name]) { Puzzle.store(`${NAME}-best`, { ...b, [name]: value }); return true; } return false; };
+function onEvent(what, d) {
+  if (what === 'floor') { play('floor', d.hard); return; }
+  if (['wall', 'rim', 'board'].includes(what)) { if (d.hard > 0.4) play(what, d.hard); if (what === 'rim') bendSpeed += Math.min(0.9, d.hard * 0.12); return; }
+  if (what === 'net') return play('net');
+  if (what === 'step') return play('step', d.run);
+  if (what === 'land') return play('land', d.hard);
+  if (what === 'squeak' || what === 'catch') return play(what);
+  if (what === 'cross') return play('squeak');
+  if (what === 'release') { if (d.quality !== 'perfect') call(d.quality[0].toUpperCase() + d.quality.slice(1), '', 'bad'); else { call('Perfect!', '', 'good'); play('beep'); Puzzle.buzz(20); } return; }
+  if (what === 'dunk') { play('dunk'); Puzzle.buzz([60, 30, 90]); bendSpeed = 5.5; shake = 1; return; }
+  if (what === 'made') {
+    made++; tries++; streak++; points += d.points;
+    if (mode === 'Practice') Puzzle.earn(1);
+    const how = d.kind === 'dunk' ? d.style : d.kind === 'layup' ? 'Layup' : d.points === 3 ? (d.clean ? 'Swish from three' : 'Three!') : d.clean ? 'Swish' : 'Good!';
+    call(`${how}${d.kind === 'dunk' ? '!' : ''}`, `+${d.points}${streak > 2 ? `, ${streak} in a row` : ''}`, 'good');
+    if (streak % 5 === 0) play('cheer');
+    const old = bests().streak;
+    if (mode === 'Practice' && keepBest('streak', streak) && old >= 3 && streak === old + 1) Puzzle.toast(`New best streak: ${streak}!`);
+  }
+  if (what === 'miss') { tries++; streak = 0; }
+  if (what === 'made' || what === 'miss') { art?.score(made, tries); show(); }
+}
+const g = Play.create(onEvent), art = Draw.start($('view'));
+let callTimer = 0;
+function call(text, small = '', kind = '') {
+  const c = $('call');
+  c.className = `call call--on ${kind ? `call--${kind}` : ''}`;
+  c.textContent = text;
+  if (small) { const s = document.createElement('small'); s.textContent = small; c.append(s); }
+  clearTimeout(callTimer);
+  callTimer = setTimeout(() => c.classList.remove('call--on'), 1150);
+}
+function begin(next) {
+  mode = next;
+  made = tries = streak = points = 0;
+  over = false;
+  g.reset();
+  eye = null;
+  left = mode === 'Contest' ? CONTEST : 0;
+  wait = mode === 'Contest' ? 3.2 : 0;
+  art?.score(0, 0);
+  show();
+}
+async function finish() {
+  over = true;
+  play('buzzer');
+  const best = bests().contest, record = keepBest('contest', points), medal = MEDALS.find(([need]) => points >= need), coins = (medal?.[2] || 0) + Math.floor(points / 4);
+  if (coins) Puzzle.earn(coins);
+  await new Promise(r => setTimeout(r, 900));
+  if (medal) Puzzle.confetti();
+  const next = MEDALS.slice().reverse().find(([need]) => points < need);
+  const again = await Puzzle.ask({ title: medal ? `${medal[1]} medal!` : 'Time!', text: [`${points} points in ${CONTEST} seconds. ${made} of ${tries} shots went in.`, `+${coins} coins.`,
+    record ? (best ? `New best! It was ${best}.` : 'That is your first best score.') : `Your best is ${best}.`, ...(next ? [`${next[1]} needs ${next[0]} points.`] : [])], buttons: [['Play again', true], ['Practice', false]] });
+  begin(again ? 'Contest' : 'Practice');
+}
+
+// ---------- Controls ----------
+const keys = new Set(), pad = { shoot: false, turbo: false }, stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 };
+let turboUntil = 0, slid = false, crossNow = false, returnNow = false, touch = matchMedia('(pointer: coarse)').matches, padBefore = [];
+const useTouch = on => { if (touch !== on) { touch = on; } document.body.classList.toggle('touch', touch); };
+useTouch(touch);
+const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ' ': 'shoot', Shift: 'turbo', c: 'cross', e: 'cross', r: 'return' };
+const keyName = e => KEYS[e.key] || KEYS[e.key.toLowerCase()];
+addEventListener('keydown', e => {
+  const k = keyName(e);
+  if (!k || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
+  useTouch(false);
+  if (!e.repeat && k === 'cross') crossNow = true;
+  if (!e.repeat && k === 'return') returnNow = true;
+  keys.add(k);
+});
+addEventListener('keyup', e => { const k = keyName(e); if (k) keys.delete(k); });
+const letGoAll = () => { keys.clear(); slid = false; turboUntil = 0; pad.shoot = pad.turbo = false; stick.id = null; stick.x = stick.y = 0; document.querySelectorAll('.pad .on').forEach(b => b.classList.remove('on')); placeStick(); };
+addEventListener('blur', letGoAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGoAll(); });
+for (const id of ['shoot', 'turbo', 'cross', 'return']) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { b.setPointerCapture(e.pointerId); } catch {}
+    b.classList.add('on');
+    if (id === 'cross') crossNow = true; else if (id === 'return') returnNow = true; else pad[id] = true;
+  });
+  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => {
+    b.classList.remove('on');
+    if (id === 'turbo') { turboUntil = performance.now() + 700; if (slid) { slid = pad.shoot = false; $('shoot').classList.remove('on'); } }
+    if (id in pad) pad[id] = false;
+  });
+}
+// One thumb has to do both for a dunk: turbo lasts a moment after letting go, and sliding from Turbo onto Shoot presses it too.
+$('turbo').addEventListener('pointermove', e => {
+  if (!pad.turbo || slid) return;
+  const q = $('shoot').getBoundingClientRect();
+  if (Math.hypot(e.clientX - q.x - q.width / 2, e.clientY - q.y - q.height / 2) < q.width / 2) { slid = pad.shoot = true; $('shoot').classList.add('on'); }
+});
+function placeStick() {
+  const s = $('stick');
+  s.classList.toggle('stick--rest', stick.id === null);
+  s.style.left = stick.id === null ? '' : `${stick.cx}px`;
+  s.style.top = stick.id === null ? '' : `${stick.cy}px`;
+  s.firstElementChild.style.transform = `translate(${stick.x * 46}px, ${stick.y * 46}px)`;
+}
+$('view').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (e.pointerType === 'mouse' && !touch) return;
+  useTouch(true);
+  if (stick.id !== null || e.clientX > innerWidth * 0.6) return;
+  try { $('view').setPointerCapture(e.pointerId); } catch {}
+  Object.assign(stick, { id: e.pointerId, cx: e.clientX, cy: e.clientY, x: 0, y: 0 });
+  placeStick();
+});
+$('view').addEventListener('pointermove', e => {
+  if (e.pointerId !== stick.id) return;
+  const dx = (e.clientX - stick.cx) / 52, dy = (e.clientY - stick.cy) / 52, l = Math.max(1, Math.hypot(dx, dy));
+  stick.x = dx / l; stick.y = dy / l;
+  placeStick();
+});
+for (const t of ['pointerup', 'pointercancel']) $('view').addEventListener(t, e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; placeStick(); } });
+function readInput() {
+  let x = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0), y = (keys.has('down') ? 1 : 0) - (keys.has('up') ? 1 : 0), shoot = keys.has('shoot') || pad.shoot, turbo = keys.has('turbo') || pad.turbo || performance.now() < turboUntil;
+  if (Math.hypot(stick.x, stick.y) > 0.14) { x = stick.x; y = stick.y; }
+  const c = [...(navigator.getGamepads?.() || [])].find(Boolean);          // a game controller: left stick, A shoots, B or X crosses over, a trigger is turbo, Y brings the ball
+  if (c) {
+    const on = i => !!c.buttons[i]?.pressed, now = c.buttons.map(b => b.pressed), fresh = i => on(i) && !padBefore[i];
+    if (Math.hypot(c.axes[0], c.axes[1]) > 0.2) { x = c.axes[0]; y = c.axes[1]; }
+    x += (on(15) ? 1 : 0) - (on(14) ? 1 : 0); y += (on(13) ? 1 : 0) - (on(12) ? 1 : 0);
+    shoot ||= on(0); turbo ||= on(5) || on(7) || on(6);
+    if (fresh(1) || fresh(2)) crossNow = true;
+    if (fresh(3)) returnNow = true;
+    padBefore = now;
+  }
+  const a = turnBy, s = Math.sin(a), k = Math.cos(a), out = { x: x * k + y * s, y: -x * s + y * k, turbo, shoot, cross: crossNow };   // "up" is always away from the camera
+  crossNow = false;
+  return out;
+}
+
+// ---------- Camera ----------
+const CAMERAS = ['Classic', 'Close', 'High'];
+let eye = null, aimAt = null, turnBy = 0, camera = Puzzle.load(`${NAME}-camera`, 'Classic');
+if (!CAMERAS.includes(camera)) camera = 'Classic';
+function film(dt) {
+  const { p } = g, tall = innerHeight > innerWidth, k = 1 - Math.exp(-dt * 4.5);
+  let to, at, angle = tall ? 1.12 : 0.86;
+  if (camera === 'Close') {
+    let dx = p.x - Play.RIM.x, dz = Math.max(1.2, p.z - Play.RIM.z), l = Math.hypot(dx, dz);
+    dx /= l; dz /= l;
+    to = [p.x + dx * 4, 2.35, p.z + dz * 4]; at = [p.x - dx * 2.2, 1.75, p.z - dz * 2.2];
+  } else {
+    const high = camera === 'High', back = (high ? 8.2 : 5.6) + (tall ? 1.1 : 0);
+    const near = Play.clamp((6.5 - p.z) / 5, 0, 1) * (high ? 0.4 : 1);        // close to the hoop the camera steps back and looks up, so the rim stays in the picture
+    to = [p.x * 0.72, (high ? 6.4 : 3.1) - near * 0.5, p.z + back + near * 1.1];
+    at = [p.x * 0.5, (high ? 1.2 : 1.75) + near * 1.05 + p.y * 0.25, p.z + (Play.RIM.z - p.z) * 0.45 - 0.6];
+  }
+  to[0] = Play.clamp(to[0], -9.4, 9.4); to[2] = Math.min(to[2], 23.2);
+  if (!eye) { eye = to; aimAt = at; }
+  eye = eye.map((v, i) => v + (to[i] - v) * k);
+  aimAt = aimAt.map((v, i) => v + (at[i] - v) * k);
+  turnBy = camera === 'Close' ? Math.atan2(eye[0] - aimAt[0], eye[2] - aimAt[2]) : 0;
+  const j = shake * 0.05 * Math.sin(performance.now() / 18);
+  return { eye: [eye[0], eye[1] + j, eye[2]], target: [aimAt[0], aimAt[1] + j, aimAt[2]], angle };
+}
+
+// ---------- Every picture ----------
+const canvas = $('view');
+let before = 0, lean = 1;
+function resize() {
+  const sharp = Math.min(devicePixelRatio || 1, 2) * lean, w = Math.round(innerWidth * sharp), h = Math.round(innerHeight * sharp);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+}
+let slowFrames = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const real = Math.min(0.05, (now - before) / 1000 || 0.016), busy = !!document.querySelector('dialog[open]');
+  if (now - before > 30 && now - before < 200) slowFrames++; else slowFrames = Math.max(0, slowFrames - 0.5);
+  before = now;
+  if (slowFrames > 45 && lean > 0.55) { lean *= 0.8; slowFrames = 0; }       // a slow phone gets a slightly softer picture instead of a jerky one
+  resize();
+  if (!busy) tick(real);
+  const view = film(busy ? 0 : real);
+  art?.render(g.p, g.b, view, bend);
+  drawMeter(view);
+}
+function tick(real) {
+  const a = g.p.act, want = a?.kind === 'dunk' && !a.slam && a.t / a.time > 0.45 ? 0.45 : 1;      // slow motion just before a dunk
+  slow += (want - slow) * (1 - Math.exp(-real * 14));
+  const dt = real * slow, input = readInput(), { p, b } = g;
+  if (mode === 'Contest') {
+    if (wait > 0) {
+      const old = Math.ceil(wait);
+      wait -= real;
+      const n = Math.ceil(wait);
+      if (n !== old && n > 0) { call(String(n), `${CONTEST} seconds: score as much as you can`); play('beep'); }
+      if (wait <= 0) { call('Go!', '', 'good'); play('cheer'); }
+      input.shoot = input.cross = false;
+    } else if (!over) {
+      const was = left;
+      left = Math.max(0, left - real);
+      if (Math.ceil(was) !== Math.ceil(left)) { show(); if (left > 0 && left < 5) play('beep'); }
+      if (left === 0 && !g.shot && !['shot', 'dunk', 'layup'].includes(p.act?.kind)) finish();     // a shot in the air still counts
+      else if (left === 0) input.shoot = input.shoot && !!p.act;
+    } else input.shoot = false;
+  }
+  const n = Math.max(1, Math.round(dt * 120));
+  for (let i = 0; i < n; i++) { g.step(dt / n, input); input.cross = false; art?.net.step(dt / n, b); }
+  art?.rollBall(b, dt);
+  idle = p.has || g.shot ? 0 : idle + real;
+  if (returnNow || idle > (mode === 'Contest' ? 0.55 : 3.2)) { if (!p.has && !g.shot) { g.callBall(); idle = 0; } }
+  returnNow = false;
+  bendSpeed += (-bend * 260 - bendSpeed * 7) * dt;
+  if (p.act?.kind === 'dunk' && p.act.slam) bendSpeed += 34 * dt;
+  bend = Play.clamp(bend + bendSpeed * dt, -0.12, 0.3);
+  shake *= Math.exp(-real * 6);
+}
+function drawMeter(view) {
+  const m = g.meter(), box = $('meter');
+  box.hidden = !m;
+  if (!m) return;
+  const c = Draw.cameraMatrix(view.eye, view.target, view.angle, innerWidth / innerHeight), { p } = g, x = p.x + 0.75, y = p.y + 1.5, z = p.z, w = c[3] * x + c[7] * y + c[11] * z + c[15];
+  box.style.left = `${Play.clamp(((c[0] * x + c[4] * y + c[8] * z + c[12]) / w + 1) / 2 * innerWidth, 30, innerWidth - 30)}px`;
+  box.style.top = `${Play.clamp((1 - (c[1] * x + c[5] * y + c[9] * z + c[13]) / w) / 2 * innerHeight, 180, innerHeight - 90)}px`;
+  box.children[0].style.cssText = `bottom:${(0.5 - m.green) * 100}%;height:${m.green * 200}%`;
+  box.children[1].style.bottom = `${m.value * 100}%`;
+}
+
+// ---------- Screen ----------
+for (const [id, label] of [['Practice', 'Practice'], ['Contest', '60 seconds']]) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = label; b.dataset.mode = id;
+  b.onclick = () => { b.blur(); begin(id); };
+  $('modes').append(b);
+}
+function show() {
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+  $('shop').innerHTML = `<i class="coin"></i>${Puzzle.coins()}`;
+  $('shop').setAttribute('aria-label', `Shop, ${Puzzle.coins()} coins`);
+  const box = (label, value) => `<span>${label}<b>${value}</b></span>`;
+  $('stats').innerHTML = mode === 'Contest' ? box('Time', Math.ceil(left)) + box('Points', points) + box('Best', bests().contest)
+    : box('Made', `${made}/${tries}`) + box('In a row', streak) + box('Best', bests().streak);
+}
+$('shop').onclick = () => { $('shop').blur(); Puzzle.shop(SHELVES); };
+addEventListener('puzzle-shop', () => { dress(); show(); });
+$('camera').onclick = () => {
+  camera = CAMERAS[(CAMERAS.indexOf(camera) + 1) % CAMERAS.length];
+  Puzzle.store(`${NAME}-camera`, camera);
+  $('camera').blur();
+  Puzzle.toast(`Camera: ${camera}`);
+};
+$('you').onclick = () => {
+  if (document.querySelector('dialog[open]')) return;
+  const d = document.createElement('dialog');
+  d.className = 'dialog you';
+  d.setAttribute('aria-label', 'Your player');
+  d.innerHTML = `<h2>Your player</h2><label>Name on the back<input id="y-name" maxlength="10" autocomplete="off"></label><label>Number<input id="y-number" maxlength="2" inputmode="numeric" autocomplete="off"></label>
+    <div>Skin</div><div class="picks" data-pick="skin"></div><div>Hair</div><div class="picks" data-pick="cut"></div><div class="picks" data-pick="hair"></div><div>Arm sleeve</div><div class="picks" data-pick="sleeve"></div><button class="button" type="button">Done</button>`;
+  const save = () => { Puzzle.store(`${NAME}-you`, you); dress(); };
+  const name = d.querySelector('#y-name'), number = d.querySelector('#y-number');
+  name.value = you.name; number.value = you.number;
+  name.oninput = () => { you.name = name.value.trim(); save(); };
+  number.oninput = () => { number.value = number.value.replace(/\D/g, ''); you.number = number.value || '0'; save(); };
+  const options = { skin: SKINS.map(c => [c, '', c]), hair: HAIRS.map(c => [c, '', c]), cut: Object.entries(CUTS).map(([id, t]) => [id, t]), sleeve: [[false, 'No'], [true, 'Yes']] };
+  for (const [key, list] of Object.entries(options)) for (const [i, [value, text, color]] of list.entries()) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = text;
+    if (color) { b.style.background = color; b.setAttribute('aria-label', `${key} ${i + 1}`); }
+    b.setAttribute('aria-pressed', you[key] === value);
+    b.onclick = () => { you[key] = value; for (const o of b.parentNode.children) o.setAttribute('aria-pressed', o === b); save(); };
+    d.querySelector(`[data-pick="${key}"]`).append(b);
+  }
+  d.querySelector('.button').onclick = () => d.close();
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
+};
+Puzzle.toolbar($('tools'), { help: () => Puzzle.ask({ title: 'How to play', text: [
+  'Shoot around in an empty gym. Hold Shoot to jump, and let go when the white line is in the green, at the top of the jump. That is a perfect shot, and it always goes in.',
+  'Run at the basket and press Shoot for a layup.\nDo the same with Turbo for a dunk. Keep holding to hang on the rim.\nOn a phone: hold Turbo, then slide your thumb onto Shoot, or quickly tap it.',
+  'Cross changes hands: in front of you, between the legs when you stand still, and behind the back with Turbo.',
+  'Without the ball, Shoot jumps for the rebound. The ball also comes back by itself, or press Ball.',
+  'Keyboard: arrows or WASD, Shift for turbo, Space to shoot, C to cross over, R for the ball.\nA game controller works too: A shoots, B crosses over, a trigger is turbo, Y brings the ball.',
+  'Practice pays a coin for every basket, and 60 seconds pays for points and medals. Coins are shared with the puzzle games.'], buttons: [['Got it', true]] }) });
+if (!art) call('This browser can’t show 3D', 'Try Chrome, Edge, Firefox or Safari');
+dress();
+begin('Practice');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -67,6 +67,16 @@ GAMES = [
         "help": "Tap to open a tile, and hold or right click to flag a mine. Each number is how many mines touch "
                 "that tile. Wins earn coins for new tiles, mines, flags, fields, tunes and hints.",
     },
+    {
+        "slug": "shootaround",
+        "icon": "icon.webp",
+        "tall": True,
+        "title": "Shootaround",
+        "tagline": "An empty gym, a ball and a hoop",
+        "description": "Dribble, shoot and dunk in a 3D gym, for practice or against a 60 second clock.",
+        "help": "Hold to jump and let go at the top for a perfect shot. Run at the basket for a layup, or with turbo "
+                "for a dunk. Works with touch, a keyboard or a game controller. Coins buy jerseys, shoes, balls and courts.",
+    },
 ]
 
 

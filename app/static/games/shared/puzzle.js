@@ -35,8 +35,37 @@ const Puzzle = (() => {
     { name: 'Late library', price: 100, bpm: 68, scale: [69, 71, 74, 76, 78, 81],
       chords: [[38, 54, 57, 61, 64], [35, 54, 57, 61, 62], [43, 54, 59, 62, 66], [45, 55, 59, 62, 66]],
       kick: 'x.....x.x.......', snare: '....x.......x.x.', keys: 'x.....x.........', bass: { 0: 0, 6: 7, 12: 12 } },
+    // Street beats, for the basketball game. New tunes always go last: what people own is stored by its place in this list.
+    // bass and hook: [step, note, how many steps long]. Bass notes count from the bar's root. hats: x closed, o open, r a quick roll.
+    // ball and shoe are bounces and squeaks that play along.
+    { name: 'Open run', street: true, price: 0, bpm: 94, swing: 0.11,
+      chords: [[40, 64, 67, 71, 74], [36, 64, 67, 71, 76], [33, 64, 67, 69, 72], [35, 63, 66, 69, 71]], stab: ['brass', 'x..x..x.........'],
+      kick: 'x..x......xx....', snare: '....x.......x...', hats: 'x.xxx.x.x.xxx.o.', bass: [[0, 0, 3], [3, 0, 1], [6, 0, 2], [10, 7, 1], [11, 10, 1], [14, 12, 2]],
+      hook: ['brass', [[0, 76, 2], [3, 79, 1], [6, 76, 2], [10, 74, 1], [11, 76, 3], [16, 71, 2], [19, 74, 1], [22, 71, 2], [26, 69, 1], [28, 71, 3]]], scratch: '............x.x.' },
+    { name: 'Handles', street: true, price: 40, bpm: 102, swing: 0.06,
+      chords: [[41, 63, 65, 68, 72], [41, 63, 65, 68, 72], [34, 62, 65, 68, 72], [36, 64, 67, 70, 75]], stab: ['organ', '..x..x....x..x..'],
+      kick: 'x.........x.....', snare: '....x.......x...', clap: true, hats: '..x...x...x...x.', ball: 'x.x...xx..x...x.', shoe: '...x.......x.x..',
+      bass: [[0, 0, 2], [3, 0, 1], [6, 10, 1], [7, 12, 1], [10, 0, 1], [13, 3, 1], [14, 5, 1]], scratch: '........x..x....',
+      hook: ['organ', [[0, 77, 1], [2, 80, 1], [3, 77, 1], [6, 75, 2], [10, 72, 1], [12, 75, 1], [14, 77, 4], [22, 75, 1], [24, 72, 1], [26, 70, 1], [28, 72, 3]]] },
+    { name: 'Blacktop', street: true, price: 60, bpm: 88, swing: 0.14,
+      chords: [[36, 60, 63, 67, 72], [32, 60, 63, 68, 72], [41, 60, 65, 68, 72], [31, 59, 62, 67, 71]], arp: ['piano', 'x.xx..x.x.x...x.'],
+      kick: 'x.x.......x..x..', snare: '....x.......x...', hats: 'x.x.x.x.x.x.x.xo', bass: [[0, 0, 2], [2, 0, 2], [7, 12, 1], [10, 0, 2], [13, 7, 2]],
+      hook: ['strings', [[0, 79, 6], [6, 77, 2], [8, 75, 6], [14, 74, 2], [16, 75, 6], [22, 72, 2], [24, 72, 7], [32, 77, 6], [38, 75, 2], [40, 72, 6], [46, 75, 2], [48, 74, 8], [56, 71, 7]]], scratch: '..........x...x.' },
+    { name: 'Crunch time', street: true, price: 80, bpm: 142, swing: 0,
+      chords: [[38, 62, 65, 69], [38, 62, 65, 69], [34, 62, 65, 70], [33, 61, 64, 69]], pad: 'strings',
+      kick: 'x.....x...x.....', snare: '........x.......', clap: true, hats: 'x.x.x.x.x.xrx.xr', deep: true, bass: [[0, 0, 6], [6, 0, 4], [10, 0, 5]],
+      hook: ['bell', [[0, 74, 2], [2, 77, 2], [4, 81, 4], [8, 79, 2], [10, 77, 4], [14, 76, 2], [16, 74, 6], [22, 77, 2], [24, 76, 4], [28, 69, 4], [32, 74, 2], [34, 77, 2], [36, 82, 4], [40, 81, 2], [42, 77, 4], [46, 74, 2], [48, 76, 6], [54, 73, 2], [56, 69, 7]]] },
+    { name: 'Above the rim', street: true, price: 80, bpm: 96, swing: 0.05,
+      chords: [[31, 58, 62, 65, 70], [31, 58, 62, 65, 70], [36, 58, 63, 67, 70], [38, 57, 60, 66, 72]], stab: ['organ', 'x.....x...x.....'],
+      kick: 'x......x.xx.....', snare: '....x.......x...', clap: true, hats: 'x.x.x.x.x.x.x.o.', bass: [[0, 0, 2], [2, 12, 1], [3, 0, 2], [6, 0, 1], [8, 0, 1], [10, 10, 1], [11, 12, 1], [14, 7, 2]],
+      hook: ['whistle', [[0, 86, 3], [3, 84, 1], [4, 82, 3], [8, 79, 5], [14, 82, 2], [16, 84, 6], [24, 82, 2], [26, 79, 6], [32, 86, 3], [35, 87, 1], [36, 84, 3], [40, 82, 5], [46, 79, 2], [48, 81, 6], [56, 78, 7]]] },
+    { name: 'Game seven', street: true, price: 120, bpm: 84, swing: 0.04,
+      chords: [[38, 62, 65, 69, 74], [34, 62, 65, 70, 74], [31, 62, 67, 70, 74], [33, 61, 64, 69, 73]], pad: 'strings', arp: ['strings', 'x.x.x.x.x.x.x.x.'],
+      kick: 'x..x...x..x.....', snare: '....x.......x..x', hats: 'x.x.x.xrx.x.x.x.', deep: true, bass: [[0, 0, 3], [3, 0, 4], [10, 0, 5]],
+      hook: ['brass', [[0, 69, 3], [3, 74, 5], [10, 76, 2], [12, 77, 4], [16, 77, 3], [19, 74, 5], [26, 76, 2], [28, 77, 4], [32, 79, 3], [35, 77, 5], [42, 76, 2], [44, 74, 4], [48, 76, 6], [56, 73, 7]]] },
   ];
-  const TUNE_BARS = 32;
+  let street = false;                                          // the style of this game; music('street') changes it
+  const TUNE_BARS = 32, PREVIEW = 25;                          // a preview in the shop lasts 25 seconds
   const pitch = note => 440 * 2 ** ((note - 69) / 12);
   let audio = null, player = null;
   let musicOn = load('puzzle-music', true), soundOn = load('puzzle-sound', true);
@@ -94,8 +123,115 @@ const Puzzle = (() => {
       s.start(t, Math.random() * 3);
       s.stop(t + length);
     }
+    // ---------- Street beats: brighter, drier and harder than the lofi ----------
+    const block = ac.createGain(), squeeze = ac.createDynamicsCompressor(), crunch = ac.createWaveShaper();
+    squeeze.threshold.value = -16;
+    squeeze.ratio.value = 4;
+    squeeze.attack.value = 0.006;
+    squeeze.release.value = 0.14;
+    block.gain.value = 0.55;
+    crunch.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4));
+    block.connect(squeeze).connect(bus);
+    const deepOut = ac.createGain();
+    deepOut.gain.value = 0.24;
+    crunch.connect(deepOut).connect(block);
+    function level(t, length, volume, attack, hold) {          // hold: how much of the length stays loud
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(volume, t + attack);
+      if (hold) g.gain.setValueAtTime(volume, t + Math.max(attack, length * hold));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      return g;
+    }
+    function synth(freq, t, length, volume, { type = 'sawtooth', cut = 1500, cutFrom = cut, q = 0.7, attack = 0.008, hold = 0, detune = 0, slide = 0, slideTime = 0.06, vibrato = 0, out = block } = {}) {
+      const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = level(t, length, volume, attack, hold);
+      o.type = type;
+      o.detune.value = detune;
+      o.frequency.setValueAtTime(slide || freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(freq, t + slideTime);
+      if (vibrato) {
+        const v = ac.createOscillator(), depth = ac.createGain();
+        v.frequency.value = 5.6;
+        depth.gain.setValueAtTime(0, t);
+        depth.gain.linearRampToValueAtTime(vibrato, t + 0.3);
+        v.connect(depth).connect(o.detune);
+        v.start(t);
+        v.stop(t + length);
+      }
+      f.type = 'lowpass';
+      f.Q.value = q;
+      f.frequency.setValueAtTime(cutFrom, t);
+      f.frequency.exponentialRampToValueAtTime(cut, t + Math.min(0.09, length / 2));
+      o.connect(f).connect(g).connect(out);
+      o.start(t);
+      o.stop(t + length + 0.02);
+    }
+    function burst(t, length, volume, type, freq, q = 0.8, to = 0) {
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter();
+      s.buffer = noise;
+      f.type = type;
+      f.Q.value = q;
+      f.frequency.setValueAtTime(freq, t);
+      if (to) f.frequency.exponentialRampToValueAtTime(to, t + length);
+      s.connect(f).connect(level(t, length, volume, 0.002)).connect(block);
+      s.start(t, Math.random() * 3);
+      s.stop(t + length + 0.02);
+    }
+    const BAND = {                                             // (note, start, length in seconds, volume)
+      brass(n, t, l, v) { for (const d of [-9, 8]) synth(pitch(n), t, l + 0.06, v * 0.5, { cutFrom: 500, cut: 2600, attack: 0.018, hold: 0.55, detune: d }); synth(pitch(n - 12), t, l, v * 0.3, { cutFrom: 400, cut: 1500, attack: 0.02, hold: 0.5 }); },
+      organ(n, t, l, v) { [[1, 0.6], [2, 0.34], [3, 0.2]].forEach(([k, q]) => synth(pitch(n) * k, t, l + 0.03, v * q, { type: 'sine', cut: 6000, attack: 0.006, hold: 0.7 })); },
+      piano(n, t, l, v) { synth(pitch(n), t, Math.max(0.7, l), v, { type: 'triangle', cutFrom: 5000, cut: 2200, attack: 0.003 }); synth(pitch(n), t, 0.35, v * 0.3, { type: 'square', cutFrom: 3800, cut: 900, attack: 0.002 }); },
+      strings(n, t, l, v) { for (const d of [-11, 10]) synth(pitch(n), t, l + 0.16, v * 0.42, { cut: 2300, attack: Math.min(0.07, l * 0.3), hold: 0.7, detune: d }); },
+      bell(n, t, l, v) { synth(pitch(n), t, 1.1, v * 0.8, { type: 'sine', cut: 9000, attack: 0.002 }); synth(pitch(n) * 2.76, t, 0.35, v * 0.22, { type: 'sine', cut: 9000, attack: 0.002 }); synth(pitch(n + 12), t, 0.6, v * 0.25, { type: 'triangle', cut: 9000, attack: 0.002 }); },
+      whistle(n, t, l, v, before) { synth(pitch(n), t, l + 0.04, v * 0.75, { type: 'triangle', cut: 5000, attack: 0.02, hold: 0.8, slide: before ? pitch(before) : 0, slideTime: 0.07, vibrato: 22 }); synth(pitch(n), t, l + 0.04, v * 0.2, { cut: 2600, attack: 0.02, hold: 0.8, slide: before ? pitch(before) : 0, slideTime: 0.07, vibrato: 22 }); },
+    };
+    const boom = (t, v = 1) => { synth(47, t, 0.3, 0.7 * v, { type: 'sine', cut: 9000, attack: 0.002, slide: 165, slideTime: 0.055 }); burst(t, 0.012, 0.3 * v, 'lowpass', 3500); };
+    const snap = (t, v, clap) => {
+      if (clap) { for (const [d, k] of [[0, 0.6], [0.011, 0.6], [0.023, 1]]) burst(t + d, d > 0.02 ? 0.17 : 0.02, 0.62 * k * v, 'bandpass', 1500, 1.1); return; }
+      synth(188, t, 0.12, 0.42 * v, { type: 'triangle', cut: 4000, attack: 0.002, slide: 290, slideTime: 0.03 });
+      burst(t, 0.17, 0.5 * v, 'highpass', 1700);
+    };
+    const tick = (t, v, open) => burst(t, open ? 0.24 : 0.045, (open ? 0.26 : 0.32) * v, 'highpass', 7600);
+    const dribble = t => { synth(62, t, 0.15, 0.62, { type: 'sine', cut: 5000, attack: 0.002, slide: 170, slideTime: 0.07 }); synth(300, t, 0.05, 0.25, { type: 'triangle', cut: 4000, attack: 0.002, slide: 520, slideTime: 0.03 }); };
+    const shoe = t => { const f = 1700 + Math.random() * 500; synth(f * 1.3, t, 0.085, 0.07, { cut: 5200, attack: 0.008, slide: f, slideTime: 0.07 }); };
+    const scratch = (t, l) => { burst(t, l * 0.5, 0.3, 'bandpass', 700, 4, 2900); burst(t + l * 0.55, l * 0.4, 0.26, 'bandpass', 2600, 4, 600); };
+    function streetStep(tune, step, t, beat) {
+      const s = step % 16, bar = Math.floor(step / 16), one = beat / 4, [root, ...notes] = tune.chords[bar % tune.chords.length];
+      const drums = bar >= 2, bare = bar >= 16 && bar < 20, last = bar % 8 === 7 && s >= 12, sing = bar < 2 || (bar % 8 >= 4 && !bare);   // bare: only drums and bass for four bars
+      if (s % 2) t += beat * tune.swing;
+      const late = t + 0.008;                                  // the band sits a touch behind the drums
+      if (drums) {
+        if (tune.kick[s] === 'x' && !last) boom(t);
+        if (tune.snare[s] === 'x') snap(t, 1, tune.clap);
+        if (last && s > 12) snap(t, 0.35 + (s - 12) * 0.15, false);        // a little roll into the next part
+        const h = tune.hats[s], v = (s % 4 === 0 ? 1 : 0.65) * (0.85 + Math.random() * 0.3);
+        if (h === 'r') for (let k = 0; k < 3; k++) tick(t + k * one / 3, v * (0.6 + k * 0.2)); else if (h !== '.') tick(t, v, h === 'o');
+      }
+      if (tune.ball?.[s] === 'x') dribble(t);
+      if (tune.shoe?.[s] === 'x' && (bar % 2 || bare)) shoe(t);
+      if (tune.scratch?.[s] === 'x' && drums && (bar % 4 === 3 || bare && bar % 2)) scratch(t, one * 1.6);
+      if (drums || tune.ball) for (const [at, n, l] of tune.bass) if (at === s) {
+        const f = pitch(root + n);
+        if (tune.deep) synth(f, late, l * one * 1.15, 0.5, { type: 'sine', cut: 3000, attack: 0.004, hold: 0.45, slide: at ? 0 : f * 1.9, slideTime: 0.045, out: crunch });
+        else { synth(f, late, l * one + 0.05, 0.2, { cutFrom: 1100, cut: 420, q: 2, hold: 0.6 }); synth(f, late, l * one + 0.05, 0.2, { type: 'sine', cut: 900, hold: 0.6 }); }
+      }
+      if (!bare) {
+        if (tune.stab?.[1][s] === 'x') notes.forEach(n => BAND[tune.stab[0]](n, late, one * 1.2, 0.13));
+        if (tune.pad && s === 0) notes.forEach(n => BAND[tune.pad](n, late, one * 15, 0.085));
+        if (tune.arp?.[1][s] === 'x') { const k = [...tune.arp[1].slice(0, s)].filter(c => c === 'x').length; BAND[tune.arp[0]](notes[[0, 2, 1, 3][k % 4]] + (tune.arp[0] === 'strings' ? 12 : 0), late, one * 1.1, tune.arp[0] === 'strings' ? 0.11 : 0.26); }
+      }
+      if (sing) {
+        const [who, line] = tune.hook, length = Math.ceil((line.at(-1)[0] + 1) / 16) * 16, at = step % length, i = line.findIndex(n => n[0] === at);
+        if (i >= 0) BAND[who](line[i][1], late, line[i][2] * one, { brass: 0.36, organ: 0.25, strings: 0.3, bell: 0.34, whistle: 0.27 }[who], line[i - 1]?.[1]);
+      }
+    }
+    function choose(tune) {                                    // lofi gets the soft filter and the vinyl, street beats stay bright
+      warmth.frequency.setTargetAtTime(tune.street ? 15000 : 3400, ac.currentTime, 0.05);
+      crackleGain.gain.setTargetAtTime(tune.street ? 0.008 : 0.05, ac.currentTime, 0.05);
+    }
     let walk = 2;
     function playStep(tune, step, t, beat) {
+      if (tune.street) return streetStep(tune, step, t, beat);
       const s = step % 16, bar = Math.floor(step / 16), [root, ...notes] = tune.chords[bar % tune.chords.length];
       if (s % 2) t += beat * 0.07;                         // swing
       if (tune.keys[s] === 'x') {
@@ -116,10 +252,13 @@ const Puzzle = (() => {
         note(pitch(tune.scale[walk]), t, beat * 1.4, 0.12, 'sine', { attack: 0.02 });
       }
     }
-    return { ac, bus, playStep, step: 0, next: 0, tune: ownedTunes()[Math.floor(Math.random() * ownedTunes().length)] };
+    const mine = ownedTunes(street), first = mine[Math.floor(Math.random() * mine.length)];
+    choose(TUNES[first]);
+    return { ac, bus, playStep, choose, step: 0, next: 0, tune: first };
   }
   function schedule() {
-    if (!musicOn || audio.state !== 'running') return;
+    if (preview && audio.currentTime > preview.end) stopPreview();
+    if (!musicOn && !preview || audio.state !== 'running') return;
     const now = audio.currentTime;
     if (player.next < now) player.next = now + 0.08;
     while (player.next < now + 0.35) {
@@ -129,13 +268,37 @@ const Puzzle = (() => {
       if (player.step >= TUNE_BARS * 16) skipTune();
     }
   }
-  const ownedTunes = () => [...TUNES.keys()].filter(i => owns('music', i));
+  const ownedTunes = style => [...TUNES.keys()].filter(i => owns('music', i) && !!TUNES[i].street === style);
+  function music(style) {                                      // a game calls this right away when it wants street beats instead of lofi
+    street = style === 'street';
+  }
+  // Anyone can listen to a tune before buying it. Afterwards the music goes on where it was.
+  let preview = null;
+  const setVolume = () => player.bus.gain.setTargetAtTime(musicOn || preview ? MUSIC_VOLUME : 0, audio.currentTime, 0.05);
+  function startPreview(i) {
+    wakeAudio();
+    if (!player) return;
+    const back = preview ? preview.back : { tune: player.tune, step: player.step };
+    playTune(i);
+    player.step = 4 * 16;                                      // straight to the full beat with its melody
+    preview = { tune: i, end: audio.currentTime + PREVIEW, back };
+    setVolume();
+  }
+  function stopPreview(stay) {                                 // stay: keep playing it, because it was just bought
+    if (!preview) return;
+    const { back } = preview;
+    preview = null;
+    if (!stay) { playTune(back.tune); player.step = back.step; }
+    setVolume();
+    changed();
+  }
   function playTune(i) {
     player.tune = i;
     player.step = 0;
+    player.choose(TUNES[i]);
   }
   function skipTune() {
-    const mine = ownedTunes();
+    const mine = ownedTunes(!!TUNES[player.tune].street);
     playTune(mine[(mine.indexOf(player.tune) + 1) % mine.length]);
   }
   function wakeAudio() {     // browsers only allow sound after a tap or key press
@@ -239,7 +402,7 @@ const Puzzle = (() => {
       set(effects, soundOn ? 'sound' : 'mute', soundOn ? 'Turn sound effects off' : 'Turn sound effects on');
       set(music, musicOn ? 'music' : 'musicOff', musicOn ? 'Turn music off' : 'Turn music on');
       set(next, 'next', 'Next tune');
-      next.hidden = !musicOn || ownedTunes().length < 2;
+      next.hidden = !musicOn || ownedTunes(player ? !!TUNES[player.tune].street : street).length < 2;
     }
     show();
     addEventListener('puzzle-shop', show);
@@ -348,7 +511,7 @@ const Puzzle = (() => {
   const using = key => load('puzzle-using', {})[key];
   const changed = () => dispatchEvent(new Event('puzzle-shop'));
   function owns(key, id) {
-    return (key === 'music' && id === 0) || owned().includes(`${key}:${id}`);
+    return (key === 'music' && !TUNES[id].price) || owned().includes(`${key}:${id}`);
   }
   function earn(amount) { store('puzzle-coins', coins() + amount); changed(); }
   function spendHint() {     // false when there are none left
@@ -389,8 +552,40 @@ const Puzzle = (() => {
       b.className = 'item';
       b.innerHTML = `<span class="item__look" aria-hidden="true">${look}</span><span>${name}</span><small>${state || `<i class="coin"></i>${price}<span class="sr"> coins</span>`}</small>`;
       b.setAttribute('aria-pressed', !!on);
-      b.onclick = () => { const at = [...list.querySelectorAll('.item')].indexOf(b); act(); changed(); show(); list.querySelectorAll('.item')[at].focus({ preventScroll: true }); };
+      b.onclick = () => { refocus(b, act); };
       row.append(b);
+    }
+    function refocus(b, act) {
+      const at = [...list.querySelectorAll('button')].indexOf(b);
+      act();
+      changed();
+      show();
+      list.querySelectorAll('button')[at]?.focus({ preventScroll: true });
+    }
+    function tuneCard(row, t, i) {                             // a locked tune has two buttons: listen, and buy
+      const on = preview?.tune === i, card = document.createElement('div'), listen = document.createElement('button'), buy = document.createElement('button');
+      card.className = 'item item--tune';
+      card.innerHTML = `<span class="item__look" aria-hidden="true">${icon('music')}</span><span>${t.name}</span>`;
+      for (const b of [listen, buy]) b.type = 'button';
+      listen.className = 'item__listen';
+      listen.textContent = on ? 'Stop' : 'Listen';
+      listen.setAttribute('aria-label', `${on ? 'Stop' : 'Listen to'} ${t.name}`);
+      listen.setAttribute('aria-pressed', on);
+      listen.onclick = () => refocus(listen, () => { if (on) stopPreview(); else startPreview(i); });
+      buy.className = 'item__buy';
+      buy.innerHTML = `Buy <i class="coin"></i>${t.price}<span class="sr"> coins, ${t.name}</span>`;
+      buy.onclick = () => refocus(buy, () => buyTune(t, i));
+      card.append(listen, buy);
+      row.append(card);
+    }
+    function buyTune(t, i) {
+      if (!pay(t.price)) return;
+      store('puzzle-owned', [...owned(), `music:${i}`]);
+      musicOn = true;
+      store('puzzle-music', true);
+      if (!player) return;
+      if (preview?.tune === i) stopPreview(true); else { stopPreview(); playTune(i); }
+      setVolume();
     }
     function shelf(title) {
       const h = document.createElement('h3'), row = document.createElement('div');
@@ -416,28 +611,32 @@ const Puzzle = (() => {
           } });
         }
       }
-      const extras = shelf('Hints');
-      item(extras, { name: `${HINT_PACK} hints`, look: icon('hint'), price: HINT_PRICE, act() {
+      if (!street) item(shelf('Hints'), { name: `${HINT_PACK} hints`, look: icon('hint'), price: HINT_PRICE, act() {
         if (pay(HINT_PRICE)) { store('puzzle-hints', hints() + HINT_PACK); toast(`You have ${hints()} hints`); }
       } });
-      const music = shelf('Lofi tunes');
-      TUNES.forEach((t, i) => {
-        const mine = owns('music', i), on = musicOn && player && player.tune === i;
-        item(music, { name: t.name, look: icon('music'), price: t.price, on, state: on ? 'Playing' : mine ? 'Play' : '', act() {
-          if (!mine) {
-            if (!pay(t.price)) return;
-            store('puzzle-owned', [...owned(), `music:${i}`]);
-          }
-          if (!player) return;
-          musicOn = true;
-          store('puzzle-music', true);
-          player.bus.gain.setTargetAtTime(MUSIC_VOLUME, audio.currentTime, 0.05);
-          playTune(i);
-        } });
-      });
+      for (const style of street ? [true, false] : [false]) {
+        const row = shelf(style ? 'Street beats' : 'Lofi tunes');
+        TUNES.forEach((t, i) => {
+          if (!!t.street !== style) return;
+          if (!owns('music', i)) return tuneCard(row, t, i);
+          const on = musicOn && !preview && player?.tune === i;
+          item(row, { name: t.name, look: icon('music'), on, state: on ? 'Playing' : 'Play', act() {
+            wakeAudio();
+            if (!player) return;
+            musicOn = true;
+            store('puzzle-music', true);
+            stopPreview(true);
+            playTune(i);
+            setVolume();
+          } });
+        });
+      }
     }
     show();
-    d.addEventListener('close', () => { d.remove(); changed(); });
+    const freshen = () => { if (d.dataset.playing !== String(preview?.tune)) { d.dataset.playing = String(preview?.tune); show(); } };   // a preview that ends by itself
+    d.dataset.playing = String(preview?.tune);
+    addEventListener('puzzle-shop', freshen);
+    d.addEventListener('close', () => { removeEventListener('puzzle-shop', freshen); stopPreview(); d.remove(); changed(); });
     document.body.append(d);
     d.showModal();
   }
@@ -515,6 +714,6 @@ const Puzzle = (() => {
     return a;
   }
   return { load, store, sound, buzz, icon, toolbar, clock, time, ask, toast, confetti, shuffle, seeded, TUNES,
-           coins, hints, spendHint, earn, shop, applyLooks, day, goal, streak, endStreak, reward, bestFor, share, buildPlayer, MUSIC_VOLUME,
+           coins, hints, spendHint, earn, shop, applyLooks, day, goal, streak, endStreak, reward, bestFor, share, buildPlayer, MUSIC_VOLUME, TUNES, music,
            get player() { return player; }, get audio() { return audio; } };
 })();
