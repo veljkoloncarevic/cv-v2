@@ -521,9 +521,14 @@ function lookFrom(name) {                     // the starting view: three faces 
   view = name === 'Pyramid' ? product(rotation([1, 0, 0], 0.22), rotation([0, 1, 0], 0.14)) : product(rotation([1, 0, 0], 0.5), rotation([0, 1, 0], -0.62));
   refresh();
 }
+let closer = 1;                               // zoom: 1 shows the whole puzzle
+function zoomBy(factor) {
+  closer = Math.max(0.6, Math.min(2.8, closer * factor));
+  refresh();
+}
 function lens() {                             // how many pixels one unit takes up at the middle of the puzzle
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  return { w, h, zoom: Math.min(w, h) * 0.9 / 2 / 1.72 * FAR, lift: 0 };
+  return { w, h, zoom: Math.min(w, h) * 0.9 / 2 / 1.72 * FAR * closer };
 }
 function onScreen(p) {                        // a point of the puzzle to pixels on the canvas
   const q = turned(view, p), { w, h, zoom } = lens();
@@ -586,6 +591,9 @@ function chooseTurn(hit, dx, dy) {
 }
 const fingers = new Map();
 let drag = null;                              // { x, y, hit, grip } for a row, or { look: true } for turning the whole puzzle
+const between = ([a, b]) => ({ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, apart: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])) });
+const lookBy = (dx, dy) => { view = product(product(rotation([0, 1, 0], dx * 0.011), rotation([1, 0, 0], dy * 0.011)), view); refresh(); };
+let lastTap = { time: -1000 };
 const spot = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 function letGo(e, keep = true) {
   const d = drag;
@@ -606,20 +614,34 @@ canvas.addEventListener('pointerdown', e => {
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   fingers.set(e.pointerId, spot(e));
   const [x, y] = spot(e);
-  if (fingers.size > 1) { letGo(null, false); drag = { look: true, id: e.pointerId, x, y }; return; }   // two fingers always turn the whole puzzle
+  if (fingers.size > 1) {                     // two fingers look around and zoom, even on top of the puzzle
+    letGo(null, false);
+    drag = fingers.size === 2 ? { pinch: between([...fingers.values()]) } : null;
+    return;
+  }
   if (settling) { spin = null; settling = false; }
   const hit = e.button === 2 ? null : touched(x, y);
   drag = { id: e.pointerId, x, y, hit, look: !hit || !canPlay(), since: performance.now() };
+  if (!hit && e.button !== 2) {               // double-tap beside the puzzle: back to the first view
+    const again = performance.now() - lastTap.time < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30;
+    lastTap = again ? { time: -1000 } : { time: performance.now(), x, y };
+    if (again) { closer = 1; lookFrom(game.name); }
+  }
   canvas.classList.add('turning');
 });
 canvas.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, spot(e));
+  if (drag?.pinch) {
+    const was = drag.pinch, now = drag.pinch = between([...fingers.values()]);
+    zoomBy(now.apart / was.apart);
+    return lookBy(now.x - was.x, now.y - was.y);
+  }
   if (!drag || drag.id !== e.pointerId) return;
   const [x, y] = spot(e), dx = x - drag.x, dy = y - drag.y;
   if (drag.look) {
-    view = product(product(rotation([0, 1, 0], dx * 0.011), rotation([1, 0, 0], dy * 0.011)), view);
     drag.x = x;
     drag.y = y;
-    return refresh();
+    return lookBy(dx, dy);
   }
   if (!drag.grip) {
     if (Math.hypot(dx, dy) < 9) return;
@@ -631,9 +653,14 @@ canvas.addEventListener('pointermove', e => {
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
   fingers.delete(e.pointerId);
+  if (drag?.pinch) {                          // the finger that stays keeps looking around
+    const [left] = fingers;
+    drag = left ? { look: true, id: left[0], x: left[1][0], y: left[1][1] } : null;
+    return;
+  }
   if (drag?.id === e.pointerId) letGo(e, type === 'pointerup');
 });
-canvas.addEventListener('dblclick', e => { if (!touched(...spot(e))) lookFrom(game.name); });
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.0025)); }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('webglcontextlost', e => e.preventDefault());       // phones drop the picture while the game is in the background
 canvas.addEventListener('webglcontextrestored', () => { setup(); useShape(game.name); refresh(); });
@@ -714,6 +741,9 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && key === 'z') undo();
   else if (e.ctrlKey || e.metaKey || e.altKey) return;
   else if (look) { view = product(rotation([...look, 0], 0.2), view); refresh(); }
+  else if (key === '+' || key === '=') zoomBy(1.15);
+  else if (key === '-') zoomBy(1 / 1.15);
+  else if (key === '0') { closer = 1; lookFrom(game.name); }
   else if (key === 'u') undo();
   else if (key === 'h') hint();
   else if (key === 'p') $('clock').click();
@@ -727,7 +757,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', save);
 Puzzle.toolbar($('tools'), { help: () => Puzzle.ask({ title: 'How to play', text: [
   'Turn the rows until every side has a single colour.',
-  'Drag a row to turn it: the row you hold stays bright.\nDrag beside the puzzle, or use two fingers, to look around it.\nDouble-tap beside it to go back to the first view.',
+  'Drag a row to turn it: the row you hold stays bright.\nDrag beside the puzzle, or use two fingers, to look around it.\nPinch or use the mouse wheel to zoom.\nDouble-tap beside it to go back to the first view.',
   'Levels start one turn away from solved and get harder slowly, so you never need to know any tricks. Use as few turns as you can for gold. Undo counts as a turn, but Restart is free.',
   'Full solve is a properly mixed puzzle against the clock. The daily is a short puzzle that is the same for everyone.',
   `A hint makes the next right turn for you. It counts as ${HINT_TURNS} turns, or ${HINT_SECONDS} seconds in a full solve.`,
