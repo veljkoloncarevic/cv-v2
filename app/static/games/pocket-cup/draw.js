@@ -39,7 +39,7 @@ const Draw = (() => {
       else if (mono) {
         const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => (at(x + a, y + b) || '.') === '.');      // the light team is only an outline
         color = v === 'h' || v === 'b' || v === 'e' ? MONO.ink : v === 's' ? (edge ? MONO.ink : MONO.page) : dark ? (v === 'n' ? MONO.page : MONO.ink) : edge ? MONO.ink : MONO.page;
-      } else color = { h: who.hair, s: who.skin, e: '#1a1210', n: kit.second, w: kit.shorts, k: kit.socks, b: '#151515', c: pattern(kit.pattern, x, y - shirtTop) ? kit.second : kit.shirt }[v];
+      } else color = { h: who.hair, s: who.skin, e: '#1a1210', n: kit.second, w: kit.shorts, k: kit.socks, b: kit.boots || '#151515', c: pattern(kit.pattern, x, y - shirtTop) ? kit.second : kit.shirt }[v];
       if (color) { g.fillStyle = color; g.fillRect(x + 1, y + 1, 1, 1); }
     }
     return c;
@@ -56,17 +56,23 @@ const Draw = (() => {
   }
 
   // ---------- The ground and the stands, painted once ----------
-  const GROUNDS = { grass: ['#2c7d3d', '#25703a', '#e9f6e4', '#1b4d2b'] };
+  // two stripes, lines, the strip around the pitch, and two colours for small marks on the ground
+  const GROUNDS = {
+    grass: ['#2c7d3d', '#25703a', '#e9f6e4', '#1b4d2b', '#ffffff12', '#00000018'], night: ['#17562f', '#114728', '#ffffff', '#0a2315', '#ffffff10', '#00000026'],
+    snow: ['#e9eff4', '#d9e3eb', '#1c4aa6', '#a9bac7', '#ffffff', '#b4c6d4'], mud: ['#7d5c37', '#70512f', '#fff3dc', '#463319', '#3f6b2f', '#4f3819'], street: ['#686e77', '#5f656e', '#ffffff', '#33373e', '#868d97', '#474c54'],
+  };
+  const BALLS = { classic: ['#ffffff', '#1b1b1b'], leather: ['#b5713a', '#5a3115'], orange: ['#ff7a1a', '#1b1b1b'], star: ['#ffffff', '#1c56d8'], gold: ['#ffd23a', '#9a6200'] };
+  const BOOTS = { black: '#151515', white: '#ffffff', red: '#e0202c', volt: '#d7f205', gold: '#ffc21f' };
   const noise = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
   function ground(kits, { mono, calm, kind = 'grass' }) {
     const c = paper(WIDE, HIGH), g = c.getContext('2d'), box = (x, y, w, h, k) => { g.fillStyle = k; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-    const [a, b, line, rim] = mono ? [MONO.page, MONO.page, MONO.ink, MONO.page] : GROUNDS[kind], ink = mono ? MONO.ink : '#10151c';
+    const [a, b, line, rim, mark1, mark2] = mono ? [MONO.page, MONO.page, MONO.ink, MONO.page] : GROUNDS[kind] || GROUNDS.grass, ink = mono ? MONO.ink : '#10151c';
     box(0, 0, WIDE, HIGH, mono ? MONO.page : '#171c26');
     if (!mono) {                                                                // the crowd, wearing the colours of both teams
       for (let y = 0; y < HIGH; y += 6) for (let x = (y / 6 % 2) * 3; x < WIDE; x += 6) {
         if (x > SIDE - 22 && x < WIDE - SIDE + 16 && y > TOP - 26 && y < HIGH - LOW + 18) continue;
         const n = noise(x, y), fan = x < WIDE / 2 ? kits[0] : kits[1], shirt = n < 0.5 ? fan.shirt : n < 0.62 ? fan.second : ['#39414f', '#4b5566', '#5f4b40', '#2f3a50'][Math.floor(n * 97) % 4];
-        g.globalAlpha = 0.62; box(x, y + 3, 5, 3, shirt); box(x + 1, y, 3, 3, SKINS[Math.floor(n * 61) % 5]); g.globalAlpha = 1;
+        g.globalAlpha = kind === 'night' ? 0.36 : 0.62; box(x, y + 3, 5, 3, shirt); box(x + 1, y, 3, 3, SKINS[Math.floor(n * 61) % 5]); g.globalAlpha = 1;
       }
     } else for (let y = 1; y < HIGH; y += 6) for (let x = (y / 6 % 2 | 0) * 3; x < WIDE; x += 6) if (!(x > SIDE - 24 && x < WIDE - SIDE + 20 && y > TOP - 26 && y < HIGH - LOW + 20)) { box(x + 1, y, 2, 2, ink); box(x, y + 3, 4, 1, ink); }
     box(SIDE - 22, TOP - 22, W * PX + 44, H * PX + 40, rim);
@@ -77,7 +83,9 @@ const Draw = (() => {
     const strip = W * PX / 12;
     for (let i = 0; i < 12; i++) box(SIDE + i * strip, TOP - 8, strip + 1, H * PX + 16, calm || i % 2 ? a : b);
     box(SIDE - 10, TOP - 8, 10, H * PX + 16, calm ? a : b); box(SIDE + W * PX, TOP - 8, 10, H * PX + 16, a);
-    if (!mono && !calm) for (let i = 0; i < 900; i++) box(SIDE + noise(i, 1) * W * PX, TOP + noise(i, 2) * H * PX, 1, 2, i % 2 ? '#ffffff12' : '#00000018');
+    if (!mono && !calm) for (let i = 0; i < 900; i++) box(SIDE + noise(i, 1) * W * PX, TOP + noise(i, 2) * H * PX, 1, 2, i % 2 ? mark1 : mark2);
+    if (!mono && !calm && kind === 'mud') for (let i = 0; i < 70; i++) { const x = SIDE + noise(i, 5) * W * PX, y = TOP + noise(i, 6) * H * PX, l = 5 + noise(i, 7) * 14; if (Math.abs(x - WIDE / 2) > 90) { box(x, y, l, 3, '#4b6b30'); box(x + 2, y - 2, l - 4, 7, '#4b6b30'); } else { box(x, y, l, 2, '#5c4126'); } }
+    if (!mono && !calm && kind === 'street') for (let i = 0; i < 26; i++) { let x = SIDE + noise(i, 8) * W * PX, y = TOP + noise(i, 9) * H * PX; for (let k = 0; k < 16; k++) { box(x, y, 2, 1, '#4b5059'); x += 1 + noise(i, k) * 2; y += noise(k, i) * 3 - 1.4; } }
     g.fillStyle = line;
     const dot = (x, y) => g.fillRect(Math.round(x), Math.round(y), mono ? 1 : 2, mono ? 1 : 2), hline = (x, y, w) => box(x, y, w, mono ? 1 : 2, line), vline = (x, y, h) => box(x, y, mono ? 1 : 2, h, line);
     const frame = (x, y, w, h) => { hline(sx(x), sy(y), w * PX); hline(sx(x), sy(y + h) - 1, w * PX); vline(sx(x), sy(y), h * PX); vline(sx(x + w) - 1, sy(y), h * PX); };
@@ -105,10 +113,12 @@ const Draw = (() => {
   // ---------- One picture ----------
   function start(canvas) {
     const g = canvas.getContext('2d', { alpha: false });
-    let land = null, teams = null, nets = null, look = {}, cam = null, sparks = [];
+    let land = null, teams = null, nets = null, look = {}, cam = null, sparks = [], mark = '#ffe14a';
     function dress(kits, options) {
       look = options;
-      land = ground(kits, options);
+      land = ground(kits, { ...options, kind: options.ground });
+      const walls = options.ground || 'grass';
+      mark = options.mono ? MONO.ink : walls === 'snow' ? '#c4005a' : '#ffe14a';
       teams = kits.map((k, i) => players(k, options.seeds?.[i] ?? i * 2 + 1, options.mono, options.people?.[i]));
       nets = [goalPicture(false, options.mono), goalPicture(true, options.mono)];
     }
@@ -134,8 +144,8 @@ const Draw = (() => {
       things.push({ y: b.y + (m.owner && Math.sin(m.owner.a) < -0.4 ? -0.3 : 0.15), draw: ball });
       // marks on the ground go under everybody
       const sel = m.sel, blink = m.clock % 0.5 < 0.25;
-      if (sel && m.phase !== 'end') ring(sel, look.mono ? MONO.ink : '#ffe14a', 1);
-      if (m.target && m.target !== sel && m.target.t === 0) ring(m.target, look.mono ? MONO.ink : '#ffffff', blink);
+      if (sel && m.phase !== 'end') ring(sel, mark, 1);
+      if (m.target && m.target !== sel && m.target.t === 0) ring(m.target, look.mono ? MONO.ink : look.ground === 'snow' ? '#1c4aa6' : '#ffffff', blink);
       function ring(p, c, on) { if (!on) return; const x = sx(p.x), y = sy(p.y); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; box(Math.round(x + Math.cos(a) * 9) - 1, Math.round(y + Math.sin(a) * 5) - 1, 2, 2, c); } }
       for (const p of m.players) if (shade) { box(sx(p.x) - 5, sy(p.y) - 1, 10, 3, shade); box(sx(p.x) - 4, sy(p.y) - 2, 8, 5, shade); }
       if (shade) { const r = b.z > 1 ? 2 : 3; box(sx(b.x) - r, sy(b.y) - 1, r * 2, 2, '#06130bb0'); } else if (b.z > 0.5) box(sx(b.x) - 2, sy(b.y), 4, 1, ink);
@@ -148,12 +158,18 @@ const Draw = (() => {
           if (act === 'dive') { g.save(); g.translate(Math.round(ox + x * s), Math.round(oy + (y - 6 - up) * s)); g.rotate(p.act.side * Math.PI / 2 * 0.92); const q = pics['dive0']; g.drawImage(q, -q.width * s / 2, -q.height * s / 2, q.width * s, q.height * s); g.restore(); return; }
           return put(pics[act + side], x - 9, y - 8);
         }
+        const star = m.phase === 'goal' && p === m.scorer && p.t === 0 ? look.party : '', beat = 3.2 - m.wait;      // the celebration you picked
+        const spin = (pic, angle, up) => { g.save(); g.translate(Math.round(ox + x * s), Math.round(oy + (y - 9 - up) * s)); g.rotate(angle); g.drawImage(pic, -pic.width * s / 2, -pic.height * s / 2, pic.width * s, pic.height * s); g.restore(); };
+        if (star === 'flip' && beat > 0.5) { const t = (beat % 0.9) / 0.6; return t < 1 ? spin(pics['side1' + flip], (flip ? -1 : 1) * t * 6.283, Math.sin(t * Math.PI) * 15) : put(pics['front0' + '0'], x - 7, y - 17); }
+        if (star === 'knees' && beat > 0.7) return put(pics['slide' + (1 - flip)], x - 9, y - 8);
+        if (star === 'plane' && beat > 0.3) return spin(pics['side' + (1 + Math.floor(m.clock * 8) % 2) + flip], Math.sin(m.clock * 5) * 0.5, 2);
+        if (star === 'dance' && beat > 0.6) { const k = Math.floor(m.clock * 5) % 4; return put(pics[['side00', 'front10', 'side01', 'front20'][k]], x - 7 + [2, 0, -2, 0][k], y - 17 - (k % 2) * 3); }
         const view = Math.abs(c) > 0.62 ? 'side' : n > 0 ? 'front' : 'back', frame = act === 'kick' ? 1 : v < 0.7 ? 0 : 1 + Math.floor(p.step * 2) % 2;
         const joy = m.phase === 'goal' && m.scorer && p.t === m.scorer.t && !p.gk ? Math.abs(Math.sin(m.clock * 9 + p.i)) * 5 : act === 'head' ? 5 : 0;
         put(pics[view + frame + (view === 'side' ? flip : 0)], x - 7, y - 17 - joy);
       }
       function ball() {
-        const x = Math.round(sx(b.x)) - 3, y = Math.round(sy(b.y) - b.z * PX) - 5, skin = look.ball || ['#ffffff', '#1b1b1b'], roll = Math.floor(b.spin * 1.6) % 3;
+        const x = Math.round(sx(b.x)) - 3, y = Math.round(sy(b.y) - b.z * PX) - 5, skin = BALLS[look.ground === 'snow' && (look.ball || 'classic') === 'classic' ? 'orange' : look.ball] || BALLS.classic, roll = Math.floor(b.spin * 1.6) % 3;
         if (look.mono) { box(x - 1, y, 8, 6, MONO.page); box(x, y - 1, 6, 8, MONO.page); box(x, y + 1, 6, 4, ink); box(x + 1, y, 4, 6, ink); box(x + 2, y + 1, 1, 1, MONO.page); return; }
         box(x - 1, y, 8, 6, ink); box(x, y - 1, 6, 8, ink); box(x, y + 1, 6, 4, skin[0]); box(x + 1, y, 4, 6, skin[0]);
         box(x + 1 + roll, y + 2, 2, 2, skin[1]); box(x + (roll ? 0 : 4), y + (roll === 1 ? 4 : 1), 1, 1, skin[1]);
@@ -166,11 +182,16 @@ const Draw = (() => {
         if (sp) for (let i = 3; i < 6; i++) { const px = sx(sel.x) + Math.cos(sel.a) * i * 5, py = sy(sel.y) + Math.sin(sel.a) * i * 5; box(px - 1, py - 1, 3, 3, ink); if (!look.mono) box(px - 1, py - 1, 2, 2, '#ffe14a'); }
         if (m.charging) { const bx = Math.round(sx(sel.x)) - 13, by = Math.round(sy(sel.y)) + 7; box(bx - 1, by - 1, 28, 7, ink); box(bx, by, 26, 5, look.mono ? MONO.page : '#39424a'); box(bx, by, 26 * m.charge, 5, look.mono ? MONO.ink : m.charge > 0.85 ? '#ff5a4a' : '#ffe14a'); }
       }
+      if (sel && look.names?.[sel.i] && ['play', 'set'].includes(m.phase)) {     // the name you gave this player
+        g.font = `bold ${Math.max(6.4 * s, 15 * (look.dpr || 1))}px "Trebuchet MS", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round';
+        const x = ox + sx(sel.x) * s, y = oy + (sy(sel.y) + (m.charging ? 16 : 8)) * s;
+        g.lineWidth = Math.max(4, s * 1.4); g.strokeStyle = look.mono ? MONO.page : '#0b0f0d'; g.strokeText(look.names[sel.i], x, y); g.fillStyle = look.mono ? MONO.ink : '#fff'; g.fillText(look.names[sel.i], x, y);
+      }
       sparks = sparks.filter(p => (p.life -= dt) > 0);
       for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.vz -= 12 * dt; p.vx *= 0.98; box(sx(p.x), sy(p.y) - p.z * PX, 3, 3, look.mono ? MONO.ink : p.k); }
       return { x: v => (ox + sx(v) * s), y: v => (oy + sy(v) * s) };
     }
     return { dress, render, throwSparks, cut: () => { cam = null; }, portrait: (kit, seed, mono) => players(kit, seed, mono)[3].front00, MONO };
   }
-  return { start, kitOf, PX, HIGH, WIDE, players, MONO };
+  return { start, kitOf, GROUNDS, BALLS, BOOTS, SKINS, HAIRS, sprite: (kit, skin, hair) => sprite([...HEAD.front, ...BODY.front, ...LEGS.front[0]], kit, { skin, hair }, 0, false), PX, HIGH, WIDE, players, MONO };
 })();

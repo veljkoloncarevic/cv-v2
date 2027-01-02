@@ -38,33 +38,51 @@ const Puzzle = (() => {
     // Street beats, for the basketball game. New tunes always go last: what people own is stored by its place in this list.
     // bass and hook: [step, note, how many steps long]. Bass notes count from the bar's root. hats: x closed, o open, r a quick roll.
     // ball and shoe are bounces and squeaks that play along.
-    { name: 'Open run', street: true, price: 0, bpm: 94, swing: 0.11,
+    { name: 'Open run', style: 'street', price: 0, bpm: 94, swing: 0.11,
       chords: [[40, 64, 67, 71, 74], [36, 64, 67, 71, 76], [33, 64, 67, 69, 72], [35, 63, 66, 69, 71]], stab: ['brass', 'x..x..x.........'],
       kick: 'x..x......xx....', snare: '....x.......x...', hats: 'x.xxx.x.x.xxx.o.', bass: [[0, 0, 3], [3, 0, 1], [6, 0, 2], [10, 7, 1], [11, 10, 1], [14, 12, 2]],
       hook: ['brass', [[0, 76, 2], [3, 79, 1], [6, 76, 2], [10, 74, 1], [11, 76, 3], [16, 71, 2], [19, 74, 1], [22, 71, 2], [26, 69, 1], [28, 71, 3]]], scratch: '............x.x.' },
-    { name: 'Handles', street: true, price: 40, bpm: 102, swing: 0.06,
+    { name: 'Handles', style: 'street', price: 40, bpm: 102, swing: 0.06,
       chords: [[41, 63, 65, 68, 72], [41, 63, 65, 68, 72], [34, 62, 65, 68, 72], [36, 64, 67, 70, 75]], stab: ['organ', '..x..x....x..x..'],
       kick: 'x.........x.....', snare: '....x.......x...', clap: true, hats: '..x...x...x...x.', ball: 'x.x...xx..x...x.', shoe: '...x.......x.x..',
       bass: [[0, 0, 2], [3, 0, 1], [6, 10, 1], [7, 12, 1], [10, 0, 1], [13, 3, 1], [14, 5, 1]], scratch: '........x..x....',
       hook: ['organ', [[0, 77, 1], [2, 80, 1], [3, 77, 1], [6, 75, 2], [10, 72, 1], [12, 75, 1], [14, 77, 4], [22, 75, 1], [24, 72, 1], [26, 70, 1], [28, 72, 3]]] },
-    { name: 'Blacktop', street: true, price: 60, bpm: 88, swing: 0.14,
+    { name: 'Blacktop', style: 'street', price: 60, bpm: 88, swing: 0.14,
       chords: [[36, 60, 63, 67, 72], [32, 60, 63, 68, 72], [41, 60, 65, 68, 72], [31, 59, 62, 67, 71]], arp: ['piano', 'x.xx..x.x.x...x.'],
       kick: 'x.x.......x..x..', snare: '....x.......x...', hats: 'x.x.x.x.x.x.x.xo', bass: [[0, 0, 2], [2, 0, 2], [7, 12, 1], [10, 0, 2], [13, 7, 2]],
       hook: ['strings', [[0, 79, 6], [6, 77, 2], [8, 75, 6], [14, 74, 2], [16, 75, 6], [22, 72, 2], [24, 72, 7], [32, 77, 6], [38, 75, 2], [40, 72, 6], [46, 75, 2], [48, 74, 8], [56, 71, 7]]], scratch: '..........x...x.' },
-    { name: 'Crunch time', street: true, price: 80, bpm: 142, swing: 0,
+    { name: 'Crunch time', style: 'street', price: 80, bpm: 142, swing: 0,
       chords: [[38, 62, 65, 69], [38, 62, 65, 69], [34, 62, 65, 70], [33, 61, 64, 69]], pad: 'strings',
       kick: 'x.....x...x.....', snare: '........x.......', clap: true, hats: 'x.x.x.x.x.xrx.xr', deep: true, bass: [[0, 0, 6], [6, 0, 4], [10, 0, 5]],
       hook: ['bell', [[0, 74, 2], [2, 77, 2], [4, 81, 4], [8, 79, 2], [10, 77, 4], [14, 76, 2], [16, 74, 6], [22, 77, 2], [24, 76, 4], [28, 69, 4], [32, 74, 2], [34, 77, 2], [36, 82, 4], [40, 81, 2], [42, 77, 4], [46, 74, 2], [48, 76, 6], [54, 73, 2], [56, 69, 7]]] },
-    { name: 'Above the rim', street: true, price: 80, bpm: 96, swing: 0.05,
+    { name: 'Above the rim', style: 'street', price: 80, bpm: 96, swing: 0.05,
       chords: [[31, 58, 62, 65, 70], [31, 58, 62, 65, 70], [36, 58, 63, 67, 70], [38, 57, 60, 66, 72]], stab: ['organ', 'x.....x...x.....'],
       kick: 'x......x.xx.....', snare: '....x.......x...', clap: true, hats: 'x.x.x.x.x.x.x.o.', bass: [[0, 0, 2], [2, 12, 1], [3, 0, 2], [6, 0, 1], [8, 0, 1], [10, 10, 1], [11, 12, 1], [14, 7, 2]],
       hook: ['whistle', [[0, 86, 3], [3, 84, 1], [4, 82, 3], [8, 79, 5], [14, 82, 2], [16, 84, 6], [24, 82, 2], [26, 79, 6], [32, 86, 3], [35, 87, 1], [36, 84, 3], [40, 82, 5], [46, 79, 2], [48, 81, 6], [56, 78, 7]]] },
-    { name: 'Game seven', street: true, price: 120, bpm: 84, swing: 0.04,
+    { name: 'Game seven', style: 'street', price: 120, bpm: 84, swing: 0.04,
       chords: [[38, 62, 65, 69, 74], [34, 62, 65, 70, 74], [31, 62, 67, 70, 74], [33, 61, 64, 69, 73]], pad: 'strings', arp: ['strings', 'x.x.x.x.x.x.x.x.'],
       kick: 'x..x...x..x.....', snare: '....x.......x..x', hats: 'x.x.x.xrx.x.x.x.', deep: true, bass: [[0, 0, 3], [3, 0, 4], [10, 0, 5]],
       hook: ['brass', [[0, 69, 3], [3, 74, 5], [10, 76, 2], [12, 77, 4], [16, 77, 3], [19, 74, 5], [26, 76, 2], [28, 77, 4], [32, 79, 3], [35, 77, 5], [42, 76, 2], [44, 74, 4], [48, 76, 6], [56, 73, 7]]] },
+    // Football tunes, for Pocket Cup. claps, surdo (s loud, m soft), tamb, agogo (h high, l low), shaker, pea (a whistle) and roll (soft snares) are extra drums.
+    { name: 'Terrace', style: 'football', price: 0, bpm: 112, swing: 0,
+      chords: [[36, 60, 64, 67, 72], [36, 60, 64, 67, 72], [41, 60, 65, 69, 72], [43, 59, 62, 67, 71]], stab: ['organ', 'x.....x...x.....'],
+      kick: 'x...x...x...x...', snare: '................', hats: '................', claps: 'x...x...x.x.x...', surdo: 's.......s.......', bass: [[0, 0, 4], [6, 0, 2], [8, 0, 4], [12, 7, 3]],
+      hook: ['crowd', [[0, 67, 4], [4, 72, 4], [8, 71, 2], [10, 72, 2], [12, 76, 4], [16, 74, 4], [20, 72, 4], [24, 67, 7], [32, 69, 4], [36, 72, 4], [40, 71, 2], [42, 69, 2], [44, 72, 4], [48, 71, 4], [52, 74, 4], [56, 74, 2], [58, 72, 2], [60, 71, 4]]] },
+    { name: 'Carnival', style: 'football', price: 40, bpm: 102, swing: 0.03,
+      chords: [[43, 59, 62, 67, 71], [40, 59, 64, 67, 71], [33, 60, 64, 69, 72], [38, 60, 62, 66, 69]], stab: ['pluck', 'x.x..x.xx.x..x.x'],
+      kick: 'x..x....x..x....', snare: '................', hats: '................', shaker: true, surdo: 'm...s...m...s..m', tamb: 'x.xx.x.x.xx.x.x.', agogo: 'h.h.l.l.h..l.l..', pea: 'x.xxx...........', bass: [[0, 0, 3], [3, 7, 4], [8, 0, 3], [11, 7, 4]],
+      hook: ['brass', [[0, 74, 2], [3, 71, 1], [4, 74, 2], [7, 76, 1], [8, 74, 2], [11, 71, 3], [16, 71, 2], [19, 67, 1], [20, 71, 2], [23, 74, 1], [24, 71, 5], [32, 72, 2], [35, 69, 1], [36, 72, 2], [39, 76, 1], [40, 72, 2], [43, 69, 3], [48, 69, 2], [51, 66, 1], [52, 69, 2], [55, 72, 1], [56, 69, 3], [60, 74, 3]]] },
+    { name: 'Kick-off', style: 'football', price: 60, bpm: 116, swing: 0,
+      chords: [[34, 58, 62, 65, 70], [39, 58, 63, 67, 70], [41, 57, 60, 65, 69], [34, 58, 62, 65, 70]], pad: 'strings',
+      kick: 'x...x...x...x...', snare: '................', hats: '................', roll: 'x..xx.x.x..xx.xx', claps: '....x.......x...', bass: [[0, 0, 3], [4, 7, 3], [8, 0, 3], [12, 7, 3]],
+      hook: ['brass', [[0, 70, 3], [3, 70, 1], [4, 74, 4], [8, 77, 4], [12, 74, 4], [16, 75, 3], [19, 79, 1], [20, 79, 4], [24, 75, 7], [32, 72, 3], [35, 72, 1], [36, 77, 4], [40, 81, 4], [44, 77, 4], [48, 82, 6], [54, 77, 2], [56, 74, 4], [60, 70, 3]]] },
+    { name: 'Extra time', style: 'football', price: 80, bpm: 138, swing: 0,
+      chords: [[45, 60, 64, 69, 72], [41, 60, 65, 69, 72], [36, 60, 64, 67, 72], [43, 59, 62, 67, 71]], arp: ['chip', 'x.x.x.x.x.x.x.x.'],
+      kick: 'x...x...x...x.x.', snare: '....x.......x...', hats: 'x.x.x.x.x.x.x.x.', bass: [[0, 0, 2], [2, 12, 1], [4, 0, 2], [6, 12, 1], [8, 0, 2], [10, 12, 1], [12, 0, 2], [14, 12, 1]],
+      hook: ['chip', [[0, 76, 3], [3, 76, 1], [4, 81, 4], [8, 79, 2], [10, 76, 2], [12, 72, 4], [16, 77, 3], [19, 77, 1], [20, 81, 4], [24, 84, 4], [28, 81, 4], [32, 79, 3], [35, 79, 1], [36, 84, 4], [40, 83, 2], [42, 79, 2], [44, 76, 4], [48, 74, 6], [54, 79, 2], [56, 83, 4], [60, 79, 3]]] },
   ];
-  let street = false;                                          // the style of this game; music('street') changes it
+  const SHELF = { lofi: 'Lofi tunes', street: 'Street beats', football: 'Football tunes' }, styleOf = tune => tune.style || 'lofi';
+  let style = 'lofi';                                          // the style of this game; music('street') changes it
   const TUNE_BARS = 32, PREVIEW = 25;                          // a preview in the shop lasts 25 seconds
   const pitch = note => 440 * 2 ** ((note - 69) / 12);
   let audio = null, player = null;
@@ -185,6 +203,20 @@ const Puzzle = (() => {
       bell(n, t, l, v) { synth(pitch(n), t, 1.1, v * 0.8, { type: 'sine', cut: 9000, attack: 0.002 }); synth(pitch(n) * 2.76, t, 0.35, v * 0.22, { type: 'sine', cut: 9000, attack: 0.002 }); synth(pitch(n + 12), t, 0.6, v * 0.25, { type: 'triangle', cut: 9000, attack: 0.002 }); },
       whistle(n, t, l, v, before) { synth(pitch(n), t, l + 0.04, v * 0.75, { type: 'triangle', cut: 5000, attack: 0.02, hold: 0.8, slide: before ? pitch(before) : 0, slideTime: 0.07, vibrato: 22 }); synth(pitch(n), t, l + 0.04, v * 0.2, { cut: 2600, attack: 0.02, hold: 0.8, slide: before ? pitch(before) : 0, slideTime: 0.07, vibrato: 22 }); },
     };
+    BAND.pluck = (n, t, l, v) => synth(pitch(n + 12), t, 0.13, v, { cutFrom: 6500, cut: 1300, attack: 0.002 });
+    BAND.chip = (n, t, l, v) => synth(pitch(n), t, l + 0.01, v, { type: 'square', cut: 9000, attack: 0.002, hold: 0.85 });
+    BAND.crowd = (n, t, l, v) => { [-17, -6, 5, 16].forEach((d, i) => synth(pitch(n), t + i * 0.012, l + 0.08, v * 0.34, { cut: 1050, q: 3.5, attack: 0.06, hold: 0.75, detune: d, vibrato: 14 })); synth(pitch(n - 12), t, l + 0.08, v * 0.4, { cut: 700, q: 2, attack: 0.07, hold: 0.75 }); };
+    function percussion(tune, s, t, bar) {
+      if (tune.claps?.[s] === 'x') for (const d of [0, 0.009, 0.019, 0.032]) burst(t + d, 0.09, 0.34, 'bandpass', 1250 + d * 9000, 1);
+      const deep = tune.surdo?.[s];
+      if (deep === 's' || deep === 'm') synth(deep === 's' ? 62 : 84, t, deep === 's' ? 0.4 : 0.14, deep === 's' ? 0.7 : 0.4, { type: 'sine', cut: 4000, attack: 0.003, slide: deep === 's' ? 96 : 120, slideTime: 0.06 });
+      if (tune.tamb?.[s] === 'x') { synth(980, t, 0.045, 0.13, { type: 'triangle', cut: 7000, attack: 0.001 }); burst(t, 0.03, 0.12, 'highpass', 3000); }
+      const bell = tune.agogo?.[s];
+      if (bell === 'h' || bell === 'l') for (const k of [1, 2.7]) synth((bell === 'h' ? 1060 : 795) * k, t, 0.16 / k, 0.13 / k, { type: 'triangle', cut: 9000, attack: 0.001 });
+      if (tune.shaker) tick(t, s % 4 === 0 ? 0.5 : s % 2 ? 0.28 : 0.38);
+      if (tune.roll?.[s] === 'x') snap(t, s % 8 === 0 ? 0.5 : 0.28, false);
+      if (tune.pea?.[s] === 'x' && bar % 4 === 3) synth(2350, t, 0.11, 0.05, { type: 'square', cut: 5000, attack: 0.004, hold: 0.7, vibrato: 60 });
+    }
     const boom = (t, v = 1) => { synth(47, t, 0.3, 0.7 * v, { type: 'sine', cut: 9000, attack: 0.002, slide: 165, slideTime: 0.055 }); burst(t, 0.012, 0.3 * v, 'lowpass', 3500); };
     const snap = (t, v, clap) => {
       if (clap) { for (const [d, k] of [[0, 0.6], [0.011, 0.6], [0.023, 1]]) burst(t + d, d > 0.02 ? 0.17 : 0.02, 0.62 * k * v, 'bandpass', 1500, 1.1); return; }
@@ -207,6 +239,7 @@ const Puzzle = (() => {
         const h = tune.hats[s], v = (s % 4 === 0 ? 1 : 0.65) * (0.85 + Math.random() * 0.3);
         if (h === 'r') for (let k = 0; k < 3; k++) tick(t + k * one / 3, v * (0.6 + k * 0.2)); else if (h !== '.') tick(t, v, h === 'o');
       }
+      if (drums) percussion(tune, s, t, bar);
       if (tune.ball?.[s] === 'x') dribble(t);
       if (tune.shoe?.[s] === 'x' && (bar % 2 || bare)) shoe(t);
       if (tune.scratch?.[s] === 'x' && drums && (bar % 4 === 3 || bare && bar % 2)) scratch(t, one * 1.6);
@@ -218,20 +251,20 @@ const Puzzle = (() => {
       if (!bare) {
         if (tune.stab?.[1][s] === 'x') notes.forEach(n => BAND[tune.stab[0]](n, late, one * 1.2, 0.13));
         if (tune.pad && s === 0) notes.forEach(n => BAND[tune.pad](n, late, one * 15, 0.085));
-        if (tune.arp?.[1][s] === 'x') { const k = [...tune.arp[1].slice(0, s)].filter(c => c === 'x').length; BAND[tune.arp[0]](notes[[0, 2, 1, 3][k % 4]] + (tune.arp[0] === 'strings' ? 12 : 0), late, one * 1.1, tune.arp[0] === 'strings' ? 0.11 : 0.26); }
+        if (tune.arp?.[1][s] === 'x') { const k = [...tune.arp[1].slice(0, s)].filter(c => c === 'x').length; BAND[tune.arp[0]](notes[[0, 2, 1, 3][k % 4]] + (tune.arp[0] === 'strings' ? 12 : 0), late, one * 1.1, { strings: 0.11, chip: 0.07 }[tune.arp[0]] || 0.26); }
       }
       if (sing) {
         const [who, line] = tune.hook, length = Math.ceil((line.at(-1)[0] + 1) / 16) * 16, at = step % length, i = line.findIndex(n => n[0] === at);
-        if (i >= 0) BAND[who](line[i][1], late, line[i][2] * one, { brass: 0.36, organ: 0.25, strings: 0.3, bell: 0.34, whistle: 0.27 }[who], line[i - 1]?.[1]);
+        if (i >= 0) BAND[who](line[i][1], late, line[i][2] * one, { brass: 0.36, organ: 0.25, strings: 0.3, bell: 0.34, whistle: 0.27, crowd: 0.4, chip: 0.16 }[who], line[i - 1]?.[1]);
       }
     }
     function choose(tune) {                                    // lofi gets the soft filter and the vinyl, street beats stay bright
-      warmth.frequency.setTargetAtTime(tune.street ? 15000 : 3400, ac.currentTime, 0.05);
-      crackleGain.gain.setTargetAtTime(tune.street ? 0.008 : 0.05, ac.currentTime, 0.05);
+      warmth.frequency.setTargetAtTime(tune.style ? 15000 : 3400, ac.currentTime, 0.05);
+      crackleGain.gain.setTargetAtTime(tune.style ? 0.008 : 0.05, ac.currentTime, 0.05);
     }
     let walk = 2;
     function playStep(tune, step, t, beat) {
-      if (tune.street) return streetStep(tune, step, t, beat);
+      if (tune.style) return streetStep(tune, step, t, beat);
       const s = step % 16, bar = Math.floor(step / 16), [root, ...notes] = tune.chords[bar % tune.chords.length];
       if (s % 2) t += beat * 0.07;                         // swing
       if (tune.keys[s] === 'x') {
@@ -252,7 +285,7 @@ const Puzzle = (() => {
         note(pitch(tune.scale[walk]), t, beat * 1.4, 0.12, 'sine', { attack: 0.02 });
       }
     }
-    const mine = ownedTunes(street), first = mine[Math.floor(Math.random() * mine.length)];
+    const mine = ownedTunes(style), first = mine[Math.floor(Math.random() * mine.length)];
     choose(TUNES[first]);
     return { ac, bus, playStep, choose, step: 0, next: 0, tune: first };
   }
@@ -268,9 +301,9 @@ const Puzzle = (() => {
       if (player.step >= TUNE_BARS * 16) skipTune();
     }
   }
-  const ownedTunes = style => [...TUNES.keys()].filter(i => owns('music', i) && !!TUNES[i].street === style);
-  function music(style) {                                      // a game calls this right away when it wants street beats instead of lofi
-    street = style === 'street';
+  const ownedTunes = kind => [...TUNES.keys()].filter(i => owns('music', i) && styleOf(TUNES[i]) === kind);
+  function music(kind) {                                       // a game calls this right away when it wants something else than lofi
+    style = kind;
   }
   // Anyone can listen to a tune before buying it. Afterwards the music goes on where it was.
   let preview = null;
@@ -298,7 +331,7 @@ const Puzzle = (() => {
     player.choose(TUNES[i]);
   }
   function skipTune() {
-    const mine = ownedTunes(!!TUNES[player.tune].street);
+    const mine = ownedTunes(styleOf(TUNES[player.tune]));
     playTune(mine[(mine.indexOf(player.tune) + 1) % mine.length]);
   }
   function wakeAudio() {     // browsers only allow sound after a tap or key press
@@ -402,7 +435,7 @@ const Puzzle = (() => {
       set(effects, soundOn ? 'sound' : 'mute', soundOn ? 'Turn sound effects off' : 'Turn sound effects on');
       set(music, musicOn ? 'music' : 'musicOff', musicOn ? 'Turn music off' : 'Turn music on');
       set(next, 'next', 'Next tune');
-      next.hidden = !musicOn || ownedTunes(player ? !!TUNES[player.tune].street : street).length < 2;
+      next.hidden = !musicOn || ownedTunes(player ? styleOf(TUNES[player.tune]) : style).length < 2;
     }
     show();
     addEventListener('puzzle-shop', show);
@@ -611,13 +644,13 @@ const Puzzle = (() => {
           } });
         }
       }
-      if (!street) item(shelf('Hints'), { name: `${HINT_PACK} hints`, look: icon('hint'), price: HINT_PRICE, act() {
+      if (style === 'lofi') item(shelf('Hints'), { name: `${HINT_PACK} hints`, look: icon('hint'), price: HINT_PRICE, act() {
         if (pay(HINT_PRICE)) { store('puzzle-hints', hints() + HINT_PACK); toast(`You have ${hints()} hints`); }
       } });
-      for (const style of street ? [true, false] : [false]) {
-        const row = shelf(style ? 'Street beats' : 'Lofi tunes');
+      for (const kind of style === 'lofi' ? ['lofi'] : [style, 'lofi']) {
+        const row = shelf(SHELF[kind]);
         TUNES.forEach((t, i) => {
-          if (!!t.street !== style) return;
+          if (styleOf(t) !== kind) return;
           if (!owns('music', i)) return tuneCard(row, t, i);
           const on = musicOn && !preview && player?.tune === i;
           item(row, { name: t.name, look: icon('music'), on, state: on ? 'Playing' : 'Play', act() {

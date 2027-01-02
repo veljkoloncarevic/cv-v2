@@ -19,7 +19,7 @@
   .group button { min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: none; font-size: 17px; }
   .group button:hover { background: var(--hover); }
   .tools .tool { width: 44px; padding: 0; }
-  .tools .tool:nth-child(2), .tools .tool:nth-child(4), .tools .tool:nth-child(5) { display: none; }   /* one look, and its music comes later */
+  .tools .tool:nth-child(2) { display: none; }   /* this game has one look */
   .score { gap: 10px; padding: 0 14px; font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .score b { font-size: 28px; }
   .score time { min-width: 44px; color: #ffe14a; text-align: right; }
@@ -44,6 +44,22 @@
   .keys b { display: inline-block; min-width: 26px; padding: 0 7px; border-radius: 6px; background: #fff; color: #14161c; text-align: center; }
   body:not(.touch) .stick, body:not(.touch) .pad, body.touch .keys { display: none; }
   .dialog { font-size: 18px; } .dialog p { white-space: pre-line; }
+  #pens { position: fixed; z-index: 2; left: 50%; top: calc(62px + env(safe-area-inset-top)); transform: translateX(-50%); display: grid; gap: 4px; padding: 8px 14px; border-radius: 12px; background: var(--glass); font-size: 18px; }
+  #pens div { display: flex; align-items: center; gap: 6px; white-space: nowrap; } #pens u { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #8b95ad; border-radius: 50%; text-decoration: none; font-size: 15px; }
+  #pens .in { border-color: #fff; background: #fff; color: #0a0f1c; } #pens .no { border-style: dashed; border-color: #fff; }
+  .home button { display: block; width: 100%; min-height: 64px; margin-top: 10px; padding: 8px 18px; border: 0; border-radius: 14px; background: var(--panel); font-size: 21px; text-align: left; line-height: 1.25; }
+  .home button:hover { background: var(--hover); } .home button.main { background: var(--accent); color: var(--on-accent); } .home small { display: block; font-size: 16px; font-weight: 600; }
+  .home h2 { font-size: 32px; margin: 0; } .home p { margin: 2px 0 0; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; } .groups section { padding: 8px 12px 10px; border-radius: 12px; background: var(--panel); } .groups section.mine { box-shadow: inset 0 0 0 3px var(--accent); } .groups h3 { margin: 0 0 2px; }
+  @media (max-height: 480px) { #pens { left: calc(10px + env(safe-area-inset-left)); transform: none; padding: 6px 9px; font-size: 16px; } #pens div { gap: 4px; } #pens u { width: 19px; height: 19px; font-size: 12px; } .groups section { padding: 8px 8px 10px; } }
+  .groups table { width: 100%; border-collapse: collapse; font-size: 16.5px; font-variant-numeric: tabular-nums; } .groups th { font-size: 14px; } .groups th, .groups td { padding: 4px 2px; text-align: center; } .groups td:first-child { text-align: left; white-space: nowrap; } .groups tr.up td:first-child::before { content: '▸ '; } .groups tr.me { color: var(--accent); } .groups .flag { margin-right: 7px; width: 24px; height: 16px; }
+  .tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; min-height: 340px; margin-bottom: 14px; } .tree > div { display: flex; flex-direction: column; justify-content: space-around; gap: 8px; } .tree h3 { margin: 0; text-align: center; font-size: 16px; }
+  .tie { border-radius: 10px; background: var(--panel); overflow: hidden; font-size: 17px; } .tie.mine { box-shadow: 0 0 0 3px var(--accent); } .tie div { display: flex; align-items: center; gap: 6px; padding: 5px 8px; min-height: 32px; } .tie div + div { border-top: 1px solid #ffffff26; } .tie b { margin-left: auto; } .tie .flag { width: 24px; height: 16px; flex: none; } .tie .lost { color: #b7bfd2; font-weight: 400; } .tie .won { background: #3c4a74; }
+  .tie span.full { display: none; } @media (min-width: 620px) { .tie span.full { display: inline; } .tie span.code { display: none; } }
+  .squad { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; } .man { display: grid; grid-template-columns: 62px 1fr; gap: 6px 10px; align-items: center; padding: 10px; border-radius: 12px; background: var(--panel); }
+  .man canvas { width: 62px; height: 80px; image-rendering: pixelated; grid-row: span 2; background: #2c7d3d; border-radius: 8px; } .man input { width: 100%; height: 46px; padding: 0 12px; border: 2px solid #8b95ad; border-radius: 10px; background: var(--page); color: #fff; font: inherit; font-size: 19px; user-select: text; -webkit-user-select: text; } .man input:focus { border-color: var(--accent); outline: none; }
+  .man button { min-height: 42px; padding: 0 14px; border: 0; border-radius: 9px; background: var(--hover); font-size: 16px; } .man label { font-size: 15px; } .man .picks button { background: #465482; } .man .picks button:hover { background: #5a6ba3; }
+  .shop h3 { font-size: 18px; } .item, .item small { font-size: 16px; }
   .setup { width: min(640px, 96vw); padding: 0 18px 0; }
   .setup h2 { padding-top: 18px; font-size: 30px; } .setup h3 { margin: 14px 0 6px; font-size: 18px; }
   .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 6px; }
@@ -55,7 +71,7 @@
   .setup__go .button { min-height: 54px; flex: 1; font-size: 20px; }
   .table { width: 100%; border-collapse: collapse; font-size: 18px; } .table td { padding: 5px 0; text-align: center; } .table td:nth-child(2) { font-weight: 400; } .table td:nth-child(odd) { width: 25%; font-size: 21px; }
   .toast { font-size: 18px; top: 72px; width: max-content; }
-  @media (max-width: 480px) { .score { gap: 7px; padding: 0 10px; font-size: 17px; } .score b { font-size: 23px; } .score time { min-width: 32px; } .flag { width: 24px; height: 16px; } .group button { padding: 0 11px; } .tools .tool { width: 40px; } .score span { display: none; } .pad { width: 200px; height: 166px; } .pad button { width: 102px; height: 102px; font-size: 18px; } }
+  @media (max-width: 480px) { .tools .tool:nth-child(4), .tools .tool:nth-child(5) { display: none; } .groups section { padding: 8px 8px 10px; } .groups table { font-size: 16px; } .groups th { font-size: 13px; } .groups th, .groups td { padding: 4px 2px; } .groups .flag { margin-right: 5px; } .tree { gap: 7px; } .tie div { gap: 5px; padding: 5px 6px; } .tie { font-size: 16px; } .score { gap: 7px; padding: 0 10px; font-size: 17px; } .score b { font-size: 23px; } .score time { min-width: 32px; } .flag { width: 24px; height: 16px; } .group button { padding: 0 11px; } .tools .tool { width: 40px; } .score span { display: none; } .pad { width: 200px; height: 166px; } .pad button { width: 102px; height: 102px; font-size: 18px; } }
   @media (max-height: 420px) { .pad { transform: scale(.88); transform-origin: right bottom; } body.touch #map { top: auto; bottom: 8px; width: 110px; height: 70px; margin-left: -55px; } body.touch .call { top: 62px; } .keys { display: none; } }
 </style>
 </head>
@@ -67,18 +83,33 @@
   <div class="group tools" id="tools"></div>
 </header>
 <canvas id="map" width="300" height="190" aria-hidden="true"></canvas>
+<div id="pens" hidden></div>
 <div class="call" id="call" role="status"></div>
 <div class="stick stick--rest" id="stick"><i></i></div>
 <div class="pad" id="pad"><button id="a" type="button">PASS</button><button id="b" type="button">SHOOT</button></div>
 <div class="keys" id="keys"><span><b>Arrows</b> move</span><span><b>X</b> <i id="key-a" style="font-style:normal">pass</i></span><span><b>C</b> <i id="key-b" style="font-style:normal">shoot, hold for power</i></span></div>
-<script src="/static/games/shared/puzzle.js?v=3"></script>
-<script src="match.js?v=1"></script>
+<script src="/static/games/shared/puzzle.js?v=4"></script>
+<script src="match.js?v=2"></script>
 <script src="teams.js?v=1"></script>
-<script src="draw.js?v=1"></script>
+<script src="cup.js?v=1"></script>
+<script src="draw.js?v=2"></script>
 <script>
 const NAME = 'pocket-cup', $ = id => document.getElementById(id);
-const setup = { you: 'SRB', foe: 'BRA', level: 0, minutes: 2, look: 'Colour', calm: false, zoom: 'Normal', ...Puzzle.load(`${NAME}-setup`, {}) };
+const setup = { you: 'SRB', foe: 'BRA', level: 0, minutes: 2, look: 'Colour', calm: false, zoom: 'Normal', draws: true, ...Puzzle.load(`${NAME}-setup`, {}) };
 const save = () => Puzzle.store(`${NAME}-setup`, setup), country = code => TEAMS.find(t => t.code === code) || TEAMS[0];
+const swatch = css => `<span class="swatch" style="background:${css}"></span>`, dot = css => `<span style="width:40px;height:40px;border:3px solid #0b0f0d;border-radius:50%;background:${css}"></span>`;
+const SHELVES = [
+  { key: 'pitch', title: 'Pitches', items: [['grass', 'Sunny grass', 0], ['night', 'Night match', 30], ['mud', 'Village mud', 40], ['snow', 'Snow', 50], ['street', 'Street', 70]].map(([id, name, price]) => { const [a, b, line] = Draw.GROUNDS[id]; return { id, name, price, look: swatch(`linear-gradient(90deg,transparent 47%,${line} 47% 53%,transparent 53%),linear-gradient(90deg,${a} 25%,${b} 25% 50%,${a} 50% 75%,${b} 75%)`) }; }) },
+  { key: 'football', title: 'Balls', items: [['classic', 'Classic', 0], ['leather', 'Old leather', 20], ['orange', 'Orange', 20], ['star', 'Blue star', 40], ['gold', 'Golden', 120]].map(([id, name, price]) => ({ id, name, price, look: dot(`radial-gradient(circle,${Draw.BALLS[id][1]} 28%,${Draw.BALLS[id][0]} 30%)`) })) },
+  { key: 'boots', title: 'Boots', items: [['black', 'Black', 0], ['white', 'White', 15], ['red', 'Red', 25], ['volt', 'Volt', 40], ['gold', 'Golden', 100]].map(([id, name, price]) => ({ id, name, price, look: swatch(Draw.BOOTS[id]) })) },
+  { key: 'party', title: 'When you score', items: [['jump', 'Jumping', 0, '🙌'], ['plane', 'Aeroplane', 25, '✈️'], ['knees', 'Knee slide', 35, '🧎'], ['dance', 'Dance', 45, '🕺'], ['flip', 'Somersault', 70, '🤸']].map(([id, name, price, look]) => ({ id, name, price, look })) },
+];
+Puzzle.applyLooks(SHELVES);
+Puzzle.music('football');
+const squad = { names: ['', '', '', '', '', ''], skins: [2, 0, 1, 4, 3, 0], hairs: [1, 0, 3, 2, 0, 4], ...Puzzle.load(`${NAME}-squad`, {}) };
+let cup = Puzzle.load(`${NAME}-cup`, null);
+if (!Cup.valid(cup)) cup = null;
+const saveCup = () => Puzzle.store(`${NAME}-cup`, cup), trophies = () => Puzzle.load(`${NAME}-trophies`, [0, 0, 0]);
 const ZOOMS = { Wide: 0.8, Normal: 1, Close: 1.35 }, PAY = [6, 12, 20];
 
 // ---------- Sounds, all made here ----------
@@ -87,7 +118,6 @@ function room() {
   const ac = Puzzle.audio;
   if (!ac) return null;
   if (!out) {
-    Puzzle.player?.bus.disconnect();                                            // football tunes come with the shop; lofi does not belong here
     out = ac.createDynamicsCompressor(); out.connect(ac.destination);
     hiss = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
     const d = hiss.getChannelData(0);
@@ -126,7 +156,7 @@ const SOUNDS = {
 
 // ---------- The match ----------
 const art = Draw.start($('view')), map = $('map').getContext('2d');
-let m = null, sides = [], kits = [], paused = true, callTimer = 0;
+let m = null, sides = [], kits = [], paused = true, callTimer = 0, kind = 'single', result = null, dive = 0;
 function call(text, small = '', kind = '', long = 1300) {
   const c = $('call');
   c.className = `call call--on ${kind ? `call--${kind}` : ''}`;
@@ -151,84 +181,192 @@ function onEvent(what, d) {
   }
   if (what === 'goal') {
     roar = 1; art.throwSparks(d.t ? 1 : 59, 19);
-    const yours = d.t === 0;
-    call('GOAL!', `${sides[d.t].name}${d.own ? ', own goal' : ''}   ${m.score[0]} - ${m.score[1]}`, yours ? 'good' : '', 2800);
+    const yours = d.t === 0, by = yours && !d.own && d.p && squad.names[d.p.i];
+    call('GOAL!', `${by || sides[d.t].name}${d.own ? ', own goal' : ''}   ${m.score[0]} - ${m.score[1]}`, yours ? 'good' : '', 2800);
     if (yours) SOUNDS.goal(); else SOUNDS.sad();
     Puzzle.buzz(yours ? [60, 40, 120] : 60); show();
   }
   if (what === 'half') { whistle(0.2, 0.5); call('Half-time', `${m.score[0]} - ${m.score[1]}`, '', 3200); }
-  if (what === 'end') { whistle(0.2, 0.2, 0.7); setTimeout(finish, 1300); }
+  if (what === 'set' && d.kind === 'penalty') { dive = 0; if (d.t === 1) call('Save it!', 'Choose where to dive: up or down', 'small', 2200); else if (m.pens) call('Your penalty', 'Point up or down, hold Shoot', 'small', 1800); }
+  if (what === 'pens') { whistle(0.2, 0.6); call('Penalties!', `${m.score[0]} - ${m.score[1]}`, '', 2800); drawPens(); }
+  if (what === 'kick') drawPens();
+  if (what === 'kicked') { const good = d.scored === (d.t === 0); roar = 1; if (good) SOUNDS.goal(); else SOUNDS.sad(); if (d.scored) art.throwSparks(d.t ? 1 : 59, 19, 25); call(d.scored ? 'GOAL!' : d.t ? 'No goal!' : 'Missed', '', good ? 'good' : '', 1300); Puzzle.buzz(40); setTimeout(drawPens); }
+  if (what === 'end') { whistle(0.2, 0.2, 0.7); settle(); setTimeout(finish, 1300); }
 }
 function dress() {
   // one side always wears light shirts and the other dark: you get your usual shirt, the others change if they have to
   const [a, b] = sides, dark = a.usual === 'dark';
+  const own = document.documentElement.dataset;
   kits = [Draw.kitOf(dark ? a.dark : a.light, dark), Draw.kitOf(dark ? b.light : b.dark, !dark)];
-  art.dress(kits, { mono: setup.look === 'Pocket', calm: setup.calm, seeds: sides.map(t => TEAMS.indexOf(t)) });
+  kits[0].boots = Draw.BOOTS[own.boots];
+  art.dress(kits, { mono: setup.look === 'Pocket', calm: setup.calm, seeds: sides.map(t => TEAMS.indexOf(t)), ground: own.pitch, ball: own.football, party: own.party, dpr: devicePixelRatio || 1,
+    names: squad.names, people: [{ skins: squad.skins.map(i => Draw.SKINS[i]), hairs: squad.hairs.map(i => Draw.HAIRS[i]) }] });
 }
-function begin() {
-  sides = [country(setup.you), country(setup.foe)];
-  dress(); art.cut();
-  m = Match.create(onEvent, { level: setup.level, seconds: setup.minutes * 60 });
-  paused = false; roar = 0.3; letGoAll(); show();
-  call(`${sides[0].name} - ${sides[1].name}`, `You play to the right  ▶`, '', 2400);
+function begin(what = kind) {
+  kind = what; result = null;
+  const g = kind === 'cup' ? Cup.next(cup) : null;
+  sides = g ? [country(cup.you), country(g.a === cup.you ? g.b : g.a)] : [country(setup.you), country(setup.foe)];
+  leave(); dress(); art.cut();
+  m = Match.create(onEvent, g ? { level: Cup.level(cup), seconds: cup.minutes * 60, knockout: cup.round > 2 } : { level: setup.level, seconds: setup.minutes * 60, knockout: !setup.draws });
+  paused = false; roar = 0.3; letGoAll(); drawPens(); show();
+  call(`${sides[0].name} - ${sides[1].name}`, g ? `${Cup.ROUNDS[cup.round]}.  You play to the right  ▶` : 'You play to the right  ▶', '', 2400);
 }
-async function finish() {
+function demo() {                                                               // two computers play behind the menu
+  m = Match.create(() => {}, { human: false, skills: [Match.LEVELS[1], Match.LEVELS[1]], seconds: 9999 });
+  paused = true; sides = [country(setup.you), country(setup.foe)]; $('pens').hidden = true;
+  dress(); art.cut(); show();
+}
+function drawPens() {
+  const box = $('pens'), s = m.pens;
+  box.hidden = !s;
+  $('map').style.visibility = s ? 'hidden' : '';
+  if (!s) return;
+  box.innerHTML = s.kicks.map((k, t) => `<div><i class="flag" style="background:${flagCss(sides[t])}"></i>${Array.from({ length: Math.max(5, s.kicks[0].length, s.kicks[1].length) }, (_, i) => `<u class="${k[i] === undefined ? '' : k[i] ? 'in' : 'no'}">${k[i] === undefined ? '' : k[i] ? '●' : '✕'}</u>`).slice(-7).join('')}<b>${s.score[t]}</b></div>`).join('');
+}
+function settle() {                                                             // the result is saved at the final whistle, before anything else can happen
+  const [a, b] = m.score, p = m.pens?.score, won = a > b || p && p[0] > p[1], drawn = a === b && !p;
+  const level = kind === 'cup' ? cup.level : setup.level;
+  let pay = (won ? PAY[level] : drawn ? Math.round(PAY[level] / 3) : 1) + Math.min(5, a), prize = 0;
+  if (kind === 'cup') {
+    const last = cup.round === 5;
+    Cup.record(cup, a, b, p);
+    if (cup.champion === cup.you) { prize = [60, 100, 160][level]; const t = trophies(); t[level]++; Puzzle.store(`${NAME}-trophies`, t); } else if (last) prize = [20, 35, 55][level];
+    saveCup();
+  }
+  Puzzle.earn(pay + prize);
+  result = { a, b, p, won, drawn, pay, prize };
+}
+function finish() {
   paused = true;
-  const [a, b] = m.score, s = m.stats, pay = (a > b ? PAY[setup.level] : a === b ? Math.round(PAY[setup.level] / 3) : 1) + Math.min(5, a), all = s[0].have + s[1].have || 1, have = Math.round(s[0].have / all * 100);
-  Puzzle.earn(pay);
-  if (a > b) Puzzle.confetti();
-  const d = document.createElement('dialog');
-  d.className = 'dialog'; d.setAttribute('aria-label', 'Full time');
-  const row = (x, label, y) => `<tr><td>${x}</td><td>${label}</td><td>${y}</td></tr>`;
-  d.innerHTML = `<h2>${a > b ? 'You win!' : a === b ? 'A draw' : `${sides[1].name} win`}</h2><table class="table">${row(a, `<b>${sides[0].name} - ${sides[1].name}</b>`, b)}${row(s[0].shots, 'Shots', s[1].shots)}${row(s[0].on, 'On target', s[1].on)}${row(s[0].tackles, 'Tackles', s[1].tackles)}${row(`${have}%`, 'Ball', `${100 - have}%`)}</table><p>+${pay} coin${pay === 1 ? '' : 's'}</p><div class="dialog__buttons"><button class="button" type="button">Play again</button><button class="button button--quiet" type="button">Menu</button></div>`;
-  let again = false;
-  d.querySelector('.button').onclick = () => { again = true; d.close(); };
-  d.querySelector('.button--quiet').onclick = () => d.close();
-  d.addEventListener('close', () => { d.remove(); if (again) begin(); else menu(); });
-  document.body.append(d); d.showModal();
+  const { a, b, p, won, drawn, pay, prize } = result, s = m.stats, all = s[0].have + s[1].have || 1, have = Math.round(s[0].have / all * 100), champion = kind === 'cup' && cup.champion === cup.you;
+  if (won) Puzzle.confetti();
+  if (champion) { setTimeout(Puzzle.confetti, 700); setTimeout(Puzzle.confetti, 1500); SOUNDS.goal(); }
+  const d = sheet('dialog', 'Full time'), row = (x, label, y) => `<tr><td>${x}</td><td>${label}</td><td>${y}</td></tr>`;
+  d.innerHTML = `<h2>${champion ? '🏆 Champions!' : won ? 'You win!' : drawn ? 'A draw' : `${sides[1].name} win`}</h2>${champion ? `<p>${sides[0].name} won the Pocket Cup on ${Match.LEVELS[cup.level].name}.</p>` : ''}<table class="table">${row(a, `<b>${sides[0].name} - ${sides[1].name}</b>`, b)}${p ? row(p[0], 'Penalties', p[1]) : ''}${row(s[0].shots, 'Shots', s[1].shots)}${row(s[0].on, 'On target', s[1].on)}${row(s[0].tackles, 'Tackles', s[1].tackles)}${row(`${have}%`, 'Ball', `${100 - have}%`)}</table><p>+${pay} coin${pay === 1 ? '' : 's'}${prize ? `, and a prize of ${prize}` : ''}</p><div class="dialog__buttons"></div>`;
+  const row2 = d.querySelector('.dialog__buttons');
+  if (kind === 'cup') button(row2, 'Continue', () => cupScreen()); else { button(row2, 'Play again', () => begin('single')); button(row2, 'Menu', home, 'button button--quiet'); }
 }
 function show() {
   if (!sides.length) return;
   const flag = t => `<i class="flag" style="background:${flagCss(t)}"></i>`, minute = Math.min(45, Math.floor(m.time / m.seconds * 45)) + (m.half - 1) * 45;
   $('score').innerHTML = `${flag(sides[0])}<span>${sides[0].code}</span><b>${m.score[0]} - ${m.score[1]}</b><span>${sides[1].code}</span>${flag(sides[1])}<time>${minute}'</time>`;
   $('score').setAttribute('aria-label', `${sides[0].name} ${m.score[0]}, ${sides[1].name} ${m.score[1]}, minute ${minute}`);
+  if (!m.human) $('score').style.visibility = 'hidden'; else $('score').style.visibility = '';
 }
 
-// ---------- Menu ----------
-function menu() {
-  if (document.querySelector('dialog[open]')) return;
-  paused = true; letGoAll();
-  const going = m.human && m.phase !== 'end' && m.clock > 0.1, d = document.createElement('dialog');
-  d.className = 'dialog setup'; d.setAttribute('aria-label', 'Pocket Cup menu');
-  d.innerHTML = `<h2>Pocket Cup</h2><h3>Your team</h3><div class="teams" data-k="you"></div><h3>Play against</h3><div class="teams" data-k="foe"></div>
-    <h3>Difficulty</h3><div class="picks" data-k="level"></div><h3>Minutes in each half</h3><div class="picks" data-k="minutes"></div><h3>Look</h3><div class="picks" data-k="look"></div>
-    <h3>Grass</h3><div class="picks" data-k="calm"></div><h3>View</h3><div class="picks" data-k="zoom"></div><div class="setup__go"></div>`;
-  const before = JSON.stringify([setup.you, setup.foe, setup.level, setup.minutes]), fresh = () => JSON.stringify([setup.you, setup.foe, setup.level, setup.minutes]) !== before;
-  const options = { you: TEAMS.map(t => [t.code, t]), foe: TEAMS.map(t => [t.code, t]), level: Match.LEVELS.map((l, i) => [i, l.name]), minutes: [1, 2, 3, 5].map(n => [n, String(n)]), look: [['Colour', '8-bit colour'], ['Pocket', 'Pocket phone']], calm: [[false, 'Striped'], [true, 'Calm, no stripes']], zoom: Object.keys(ZOOMS).map(z => [z, z]) };
-  function paint() {
-    for (const [k, list] of Object.entries(options)) d.querySelectorAll(`[data-k="${k}"] button`).forEach((b, i) => b.setAttribute('aria-pressed', setup[k] === list[i][0]));
-    const go = d.querySelector('.setup__go'); go.textContent = '';
-    const add = (label, quiet, act) => { const b = document.createElement('button'); b.type = 'button'; b.className = `button ${quiet ? 'button--quiet' : ''}`; b.textContent = label; b.onclick = act; go.append(b); };
-    if (going && !fresh()) add('Continue', false, () => d.close());
-    add(going && !fresh() ? 'New match' : 'Kick off', going && !fresh(), () => { d.fresh = true; d.close(); });
-  }
+// ---------- Menus ----------
+let now = null;
+function leave() { if (now) { now.close(); now.remove(); now = null; } }
+function sheet(cls, label, back) {                                              // one screen at a time; Escape goes back
+  leave(); letGoAll();
+  const d = document.createElement('dialog');
+  d.className = cls; d.setAttribute('aria-label', label);
+  d.addEventListener('cancel', e => { e.preventDefault(); back?.(); });
+  document.body.append(d); d.showModal(); now = d;
+  return d;
+}
+function button(place, label, act, cls = 'button', small = '') {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = cls; b.textContent = label;
+  if (small) { const s = document.createElement('small'); s.textContent = small; b.append(s); }
+  b.onclick = () => { SOUNDS.click(); act(); };
+  place.append(b);
+  return b;
+}
+const playing = () => m && m.human && m.phase !== 'end';
+const names = g => `${country(g.a).name} - ${country(g.b).name}`;
+function home() {
+  if (!m || m.human) demo();
+  const d = sheet('dialog home', 'Pocket Cup menu'), g = cup && Cup.next(cup), won = trophies().reduce((a, b) => a + b, 0);
+  d.innerHTML = '<h2>Pocket Cup</h2>';
+  if (won) { const p = document.createElement('p'); p.textContent = `🏆 ${won} ${won === 1 ? 'trophy' : 'trophies'}: ${trophies().map((n, i) => n ? `${n} on ${Match.LEVELS[i].name}` : '').filter(Boolean).join(', ')}`; d.append(p); }
+  button(d, g ? 'Continue championship' : 'Championship', () => g ? cupScreen() : choose('cup'), 'main', g ? `${Cup.ROUNDS[cup.round]}: ${names(g)}` : 'Groups, knockout rounds and a trophy');
+  button(d, 'Single match', () => choose('single'), '', 'Any two countries');
+  button(d, 'My squad', () => squadScreen(), '', 'Names and looks of your players');
+  button(d, 'Shop', shop, '', `${Puzzle.coins()} coins`);
+  button(d, 'Options', () => options(home), '', 'Look, grass, view and music');
+}
+function shop() {
+  leave(); Puzzle.shop(SHELVES);
+  document.querySelector('.shop')?.addEventListener('close', () => { dress(); home(); });
+}
+addEventListener('puzzle-shop', () => { if (m && document.querySelector('.shop')) dress(); });
+function pause() {
+  if (!playing() || now) return;
+  paused = true;
+  const d = sheet('dialog home', 'Pause', () => go());
+  const go = () => { leave(); paused = false; letGoAll(); };
+  d.innerHTML = '<h2>Pause</h2>';
+  button(d, 'Continue', go, 'main');
+  button(d, 'Options', () => options(() => { leave(); pause(); }));
+  button(d, kind === 'cup' ? 'Leave the match' : 'Back to the menu', async () => {
+    if (kind === 'cup' && !await Puzzle.ask({ title: 'Leave this match?', text: ['Your championship stays saved, but this match starts again from 0 - 0.'], buttons: [['Leave', true], ['Keep playing', false]] })) return;
+    if (kind === 'cup') { demo(); cupScreen(); } else home();
+  });
+}
+// Rows of buttons where one is chosen
+function picks(d, store, options, onPick) {
+  const paint = () => { for (const [k, list] of Object.entries(options)) d.querySelectorAll(`[data-k="${k}"] button`).forEach((b, i) => b.setAttribute('aria-pressed', store[k] === list[i][0])); };
   for (const [k, list] of Object.entries(options)) for (const [value, label] of list) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    if (label.flag) { const f = document.createElement('i'); f.className = 'flag'; f.style.background = flagCss(label); b.append(f, label.name); } else b.textContent = label;
-    b.onclick = () => {
-      if (k === 'you' && value === setup.foe) setup.foe = setup.you;
-      if (k === 'foe' && value === setup.you) setup.you = setup.foe;
-      setup[k] = value; save(); SOUNDS.click(); paint();
-      if (sides.length && (k === 'look' || k === 'calm')) dress();
-    };
-    d.querySelector(`[data-k="${k}"]`).append(b);
+    const b = button(d.querySelector(`[data-k="${k}"]`), label.flag ? '' : label, () => { onPick?.(k, value); store[k] = value; save(); paint(); }, '');
+    if (label.flag) { const f = document.createElement('i'); f.className = 'flag'; f.style.background = flagCss(label); b.append(f, label.name); }
   }
   paint();
-  d.addEventListener('close', () => { d.remove(); if (d.fresh || !going) begin(); else { paused = false; letGoAll(); } });
-  document.body.append(d); d.showModal(); d.scrollTop = 0;
 }
-$('menu').onclick = () => { $('menu').blur(); menu(); };
+const LEVEL = Match.LEVELS.map((l, i) => [i, l.name]), MINUTES = [1, 2, 3, 5].map(n => [n, String(n)]), COUNTRIES = TEAMS.map(t => [t.code, t]);
+function choose(what) {
+  const d = sheet('dialog setup', what === 'cup' ? 'New championship' : 'Single match', home), single = what === 'single';
+  d.innerHTML = `<h2>${single ? 'Single match' : 'New championship'}</h2><h3>Your team</h3><div class="teams" data-k="you"></div>${single ? '<h3>Play against</h3><div class="teams" data-k="foe"></div>' : ''}
+    <h3>Difficulty</h3><div class="picks" data-k="level"></div><h3>Minutes in each half</h3><div class="picks" data-k="minutes"></div>${single ? '<h3>After a draw</h3><div class="picks" data-k="draws"></div>' : ''}<div class="setup__go"></div>`;
+  const rows = { you: COUNTRIES, level: LEVEL, minutes: MINUTES };
+  if (single) Object.assign(rows, { foe: COUNTRIES, draws: [[true, 'It stays a draw'], [false, 'Penalties']] });
+  picks(d, setup, rows, (k, v) => { if (k === 'you' && v === setup.foe) setup.foe = setup.you; if (k === 'foe' && v === setup.you) setup.you = setup.foe; });
+  const row = d.querySelector('.setup__go');
+  button(row, 'Back', home, 'button button--quiet').style.flex = '0 1 110px';
+  button(row, single ? 'Kick off' : 'Start', () => { if (single) return begin('single'); cup = Cup.create(setup.you, setup.level, setup.minutes); saveCup(); cupScreen(); });
+}
+function options(back) {
+  const d = sheet('dialog setup', 'Options', back), tools = $('tools').children;
+  d.innerHTML = '<h2>Options</h2><h3>Look</h3><div class="picks" data-k="look"></div><h3>Pitch</h3><div class="picks" data-k="calm"></div><h3>View</h3><div class="picks" data-k="zoom"></div><h3>Music</h3><div class="picks" id="music"></div><div class="setup__go"></div>';
+  picks(d, setup, { look: [['Colour', '8-bit colour'], ['Pocket', 'Pocket phone']], calm: [[false, 'Striped'], [true, 'Calm, no stripes']], zoom: Object.keys(ZOOMS).map(z => [z, z]) }, () => setTimeout(dress));
+  const b = button(d.querySelector('#music'), '', () => { tools[3].click(); label(); }), label = () => { b.textContent = Puzzle.load('puzzle-music', true) ? 'Turn music off' : 'Turn music on'; };
+  b.className = ''; label();
+  if (!tools[4].hidden) button(d.querySelector('#music'), 'Next tune', () => tools[4].click(), '');
+  button(d.querySelector('.setup__go'), 'Done', back);
+}
+function cupScreen() {
+  const d = sheet('dialog setup', 'Championship', home), g = Cup.next(cup), flag = t => `<i class="flag" style="background:${flagCss(country(t))}"></i>`, knock = cup.games.some(x => x.r > 2);
+  const mine = cup.groups.findIndex(x => x.includes(cup.you)), order = [mine, ...[0, 1, 2, 3].filter(k => k !== mine)];
+  const title = cup.champion ? `${country(cup.champion).name} won the cup` : Cup.ROUNDS[cup.round], out = cup.out && cup.champion !== cup.you;
+  const tie = x => `<div class="tie ${x && (x.a === cup.you || x.b === cup.you) ? 'mine' : ''}">${['a', 'b'].map(k => { if (!x) return '<div>?</div>'; const t = x[k], over = Cup.done(x), won = over && Cup.winner(x) === t; return `<div class="${over ? won ? 'won' : 'lost' : ''}">${flag(t)}<span class="code">${t}</span><span class="full">${country(t).name}</span><b>${over ? x['s' + k] : ''}${x.pa !== undefined ? ` <small>(${x['p' + k]})</small>` : ''}</b></div>`; }).join('')}</div>`;
+  const column = (name, r, n) => `<div><h3>${name}</h3>${Array.from({ length: n }, (_, i) => tie(cup.games.filter(x => x.r === r)[i])).join('')}</div>`;
+  const tables = `<div class="groups">${order.map(k => `<section class="${k === mine ? 'mine' : ''}"><h3>Group ${'ABCD'[k]}</h3><table><tr><th></th><th>Played</th><th>Goals</th><th>Points</th></tr>${Cup.table(cup, k).map((r, i) => `<tr class="${i < 2 && r.played ? 'up' : ''} ${r.t === cup.you ? 'me' : ''}"><td>${flag(r.t)}${country(r.t).name}</td><td>${r.played}</td><td>${r.made}:${r.let}</td><td><b>${r.points}</b></td></tr>`).join('')}</table></section>`).join('')}</div>`;
+  d.innerHTML = `<h2>${title}</h2><p>${out ? `${country(cup.you).name} went out${cup.reached > 2 ? ` in the ${Cup.ROUNDS[cup.reached].toLowerCase()}` : ' in the group'}.` : cup.champion ? 'That is you. Congratulations!' : knock ? 'The winner goes through. A draw goes to penalties.' : 'The best two of every group go through.'}  ${Match.LEVELS[cup.level].name}.</p>
+    ${knock ? `<div class="tree">${column('Quarter-finals', 3, 4)}${column('Semi-finals', 4, 2)}${column('Final', 5, 1)}</div>` : ''}${tables}<div class="setup__go"></div>`;
+  const row = d.querySelector('.setup__go');
+  button(row, 'Menu', home, 'button button--quiet').style.flex = '0 1 110px';
+  if (g) button(row, `Play ${country(g.a === cup.you ? g.b : g.a).name}`, () => begin('cup')); else button(row, 'New championship', () => choose('cup'));
+  if (g) button(d, 'Give up and start a new championship', async () => { if (await Puzzle.ask({ title: 'Start again?', text: ['This championship will be lost.'], buttons: [['Start again', true], ['Keep it', false]] })) { cup = null; saveCup(); choose('cup'); } }, 'button button--quiet').style.cssText = 'margin:0 0 18px;font-size:16px';
+  if (g) d.insertBefore(d.lastElementChild, row);
+  d.scrollTop = 0;
+}
+function squadScreen() {
+  const d = sheet('dialog setup', 'My squad', home), t = country(setup.you), kit = Draw.kitOf(t[t.usual], t.usual === 'dark'), keep = () => Puzzle.store(`${NAME}-squad`, squad);
+  d.innerHTML = '<h2>My squad</h2><p>These six play for you, whichever country you pick.</p><div class="squad"></div><div class="setup__go"></div>';
+  ['Goalkeeper', 'Defender', 'Defender', 'Left wing', 'Right wing', 'Striker'].forEach((role, i) => {
+    const box = document.createElement('div'), c = document.createElement('canvas'), label = document.createElement('label'), input = document.createElement('input'), row = document.createElement('div');
+    box.className = 'man'; c.width = 14; c.height = 18; c.setAttribute('aria-hidden', 'true');
+    const paint = () => { const g = c.getContext('2d'); g.clearRect(0, 0, 14, 18); g.drawImage(Draw.sprite(i ? { ...kit, boots: Draw.BOOTS[document.documentElement.dataset.boots] } : Draw.kitOf(['#b9f03a', '#111111', 'plain', '#d7f78e', '#b9f03a'], false), Draw.SKINS[squad.skins[i]], Draw.HAIRS[squad.hairs[i]]), 0, 0); };
+    input.maxLength = 12; input.value = squad.names[i]; input.placeholder = 'Name'; input.autocomplete = 'off';
+    input.oninput = () => { squad.names[i] = input.value.trim(); keep(); };
+    label.append(role, input); row.className = 'picks';
+    button(row, 'Skin', () => { squad.skins[i] = (squad.skins[i] + 1) % Draw.SKINS.length; keep(); paint(); }, '').setAttribute('aria-label', `Change skin, ${role}`);
+    button(row, 'Hair', () => { squad.hairs[i] = (squad.hairs[i] + 1) % Draw.HAIRS.length; keep(); paint(); }, '').setAttribute('aria-label', `Change hair, ${role}`);
+    box.append(c, label, row); d.querySelector('.squad').append(box); paint();
+  });
+  button(d.querySelector('.setup__go'), 'Done', () => { dress(); home(); });
+}
+$('menu').onclick = () => { $('menu').blur(); pause(); };
 
 // ---------- Controls ----------
 const keys = new Set(), pad = { a: false, b: false }, stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 };
@@ -240,7 +378,7 @@ const PHONE = { Numpad4: 'left', Numpad6: 'right', Numpad8: 'up', Numpad2: 'down
 const keyNames = e => (PHONE[e.code] || KEYS[e.key] || KEYS[e.key.toLowerCase()] || '').split(' ').filter(Boolean);
 addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { e.preventDefault(); return menu(); }
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { e.preventDefault(); return pause(); }
   const k = keyNames(e);
   if (!k.length) return;
   e.preventDefault();
@@ -251,7 +389,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keyNames(e).forEach(n => keys.delete(n)));
 function letGoAll() { keys.clear(); pad.a = pad.b = false; stick.id = null; stick.x = stick.y = 0; document.querySelectorAll('.pad .on').forEach(b => b.classList.remove('on')); placeStick(); }
 addEventListener('blur', letGoAll);
-document.addEventListener('visibilitychange', () => { if (document.hidden && m && !paused && m.phase !== 'end') menu(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !paused) pause(); });
 for (const id of ['a', 'b']) {
   const b = $(id);
   b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} b.classList.add('on'); pad[id] = true; });
@@ -290,7 +428,7 @@ function readInput() {
     if (Math.hypot(c.axes[0], c.axes[1]) > 0.25) { x = c.axes[0]; y = c.axes[1]; }
     x += (on(15) ? 1 : 0) - (on(14) ? 1 : 0); y += (on(13) ? 1 : 0) - (on(12) ? 1 : 0);
     a ||= on(0); b ||= on(1) || on(2);
-    if (on(9) && !menuBefore) setTimeout(menu); menuBefore = on(9);
+    if (on(9) && !menuBefore) setTimeout(pause); menuBefore = on(9);
   }
   return { x, y, a, b };
 }
@@ -311,7 +449,14 @@ function frame(now) {
 function tick(dt) {
   const r = devicePixelRatio || 1, w = Math.round(innerWidth * r), h = Math.round(innerHeight * r);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; art.cut(); }
-  const input = readInput(), stop = m.human && (paused || !!document.querySelector('dialog[open]'));
+  const input = readInput(), theirs = m.set?.kind === 'penalty' && m.set.t === 1 && m.human;
+  if (theirs) {                                                                 // their penalty: both buttons and the stick choose where your keeper dives
+    const was = dive;
+    dive = input.a ? -1 : input.b ? 1 : Math.abs(input.y) > 0.3 ? Math.sign(input.y) : dive;
+    if (dive !== was && !paused) call(dive < 0 ? '▲ Dive up' : '▼ Dive down', '', 'small', 900);
+    input.y = dive; input.a = input.b = false;
+  }
+  const stop = m.human && (paused || !!document.querySelector('dialog[open]'));
   if (!stop) { const n = Math.max(1, Math.round(dt * 120)); for (let i = 0; i < n; i++) m.step(dt / n, input); }
   const tall = innerHeight > innerWidth;
   art.render(m, stop ? 0 : dt, { zoom: zoomNow(), lift: touch && tall ? 78 * r : 0, top: 58 * r });
@@ -320,11 +465,11 @@ function tick(dt) {
   const now = Math.floor(m.time / m.seconds * 45) + m.half * 100;
   if (now !== minute) { minute = now; show(); }
   const s = m.sel, mine = m.owner === s || m.target === s && !m.owner || m.set?.taker === s, set = m.set?.kind;
-  const text = s.gk ? 'THROW|KICK' : set === 'penalty' && mine ? 'AIM|SHOOT' : set === 'corner' && mine ? 'PASS|CROSS' : mine ? 'PASS|SHOOT' : 'SWITCH|TACKLE';
+  const text = theirs ? 'DIVE ▲|DIVE ▼' : s.gk ? 'THROW|KICK' : set === 'penalty' && mine ? '▲ ▼|SHOOT' : set === 'corner' && mine ? 'PASS|CROSS' : mine ? 'PASS|SHOOT' : 'SWITCH|TACKLE';
   if (text !== labels) {
     labels = text;
     const [a, b] = text.split('|');
-    $('a').textContent = a; $('b').textContent = b; $('key-a').textContent = a.toLowerCase(); $('key-b').textContent = b === 'SHOOT' ? 'shoot, hold for power' : b.toLowerCase();
+    $('a').textContent = a; $('b').textContent = b; $('key-a').textContent = a === '▲ ▼' ? 'arrows pick a corner' : a.toLowerCase(); $('key-b').textContent = b === 'SHOOT' ? 'shoot, hold for power' : b.toLowerCase();
   }
   if (crowd) {
     const danger = Math.max(0, 1 - Math.min(m.ball.x, 60 - m.ball.x) / 18) * 0.22;
@@ -347,18 +492,15 @@ function drawMap() {                                                            
 Puzzle.toolbar($('tools'), { help: async () => {
   const was = paused; paused = true; letGoAll();
   await Puzzle.ask({ title: 'How to play', text: [
+    'Win the Pocket Cup: finish in the top two of your group, then win three knockout matches. Drawn knockout matches go to penalties. It is saved after every match.',
     'You play to the right, with the yellow arrow over your player. Whoever gets the ball is the one you move.',
     'With the ball: Pass goes to the teammate you are facing. If nobody is there, it rolls forward for anyone to chase. Hold Shoot for more power, and point up or down to pick a corner. Too much power goes over the bar.',
-    'Without the ball: Switch picks another player. Tackle takes the ball when you are close, and is a slide when you are running. Sliding into a player instead of the ball is a foul.',
+    'Without the ball: Switch picks another player. Tackle takes the ball when you are close, and is a slide when you are running. Sliding into a player instead of the ball is a foul. When they take a penalty, choose up or down before the kick.',
     'Let go of the stick and your player runs to a loose ball alone.',
     'Keyboard: arrows or WASD, X or Space to pass, C or Enter to shoot, P to pause. The number pad works like the old phone: 2, 4, 6 and 8 move, 5 passes, 0 shoots.\nA game controller works too: A passes, B shoots.'], buttons: [['Got it', true]] });
   paused = was; letGoAll();
 } });
-sides = [country(setup.you), country(setup.foe)];
-dress();
-m = Match.create(() => {}, { human: false, skills: [Match.LEVELS[1], Match.LEVELS[1]], seconds: 9999 });      // two computers play behind the menu
-show();
-menu();
+home();
 requestAnimationFrame(frame);
 </script>
 </body>

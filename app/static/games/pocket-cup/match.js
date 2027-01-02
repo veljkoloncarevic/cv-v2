@@ -16,8 +16,14 @@ const Match = (() => {
   ];
   const MATES = { name: 'Mates', pace: 0.93, think: 0.4, press: 1, win: 0.45, spread: 1.2, react: 0.2, reach: 1, help: 8 };
 
-  function create(emit = () => {}, { level = 1, seconds = 120, human = true, skills, rnd = Math.random } = {}) {
-    const skill = skills || [MATES, LEVELS[level]];
+  function between(x) {                                                         // a level between two levels, such as 0.7
+    const a = LEVELS[Math.floor(x)], b = LEVELS[Math.min(2, Math.floor(x) + 1)], k = x - Math.floor(x), out = {};
+    for (const key in a) out[key] = typeof a[key] === 'number' ? a[key] + (b[key] - a[key]) * k : a[key];
+    return out;
+  }
+  // knockout: a draw is settled with penalties
+  function create(emit = () => {}, { level = 1, seconds = 120, human = true, knockout = false, skills, rnd = Math.random } = {}) {
+    const skill = skills || [MATES, between(level)];
     const m = { players: [], ball: { x: W / 2, y: MID, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, owner: null, sel: null, score: [0, 0], half: 1, time: 0, seconds,
       phase: 'kickoff', wait: 0, set: null, charge: 0, charging: false, last: 0, lastMan: null, target: null, shot: null, human,
       stats: [0, 1].map(() => ({ shots: 0, on: 0, saves: 0, passes: 0, tackles: 0, fouls: 0, have: 0 })) };
@@ -72,6 +78,8 @@ const Match = (() => {
       const penalty = m.set?.kind === 'penalty';
       strike(p, a, speed, height / time + GRAVITY * time / 2);
       m.shot = { t: p.t, age: 0, guess: penalty ? rnd() : 1, counted: false };
+      if (penalty) Object.assign(m.shot, { react: human && p.t === 1 ? 0.33 : 0.34 - 0.04 * (skill[1 - p.t].reach - 0.86) / 0.1, reach: 0.97 });      // penalties are about guessing, not about the level
+      if (penalty && human && p.t === 1 && Math.abs(m.hold2) > 0.3) { m.shot.side = Math.sign(m.hold2); m.shot.guess = 1; }      // you chose where your keeper dives
       m.stats[p.t].shots++;
       emit('shot', { p, power });
     }
@@ -155,11 +163,11 @@ const Match = (() => {
     }
 
     // ---------- Restarts ----------
-    function restart(kind, t, x, y) {
+    function restart(kind, t, x, y, who) {
       free();
       Object.assign(b, { x, y, z: 0, vx: 0, vy: 0, vz: 0 });
       m.shot = null; m.target = null;
-      const list = field(t).filter(p => p.act?.kind !== 'down' || kind === 'free'), taker = kind === 'penalty' ? team(t)[5] : near(x, y, list);
+      const list = field(t).filter(p => p.act?.kind !== 'down' || kind === 'free'), taker = who ? who : kind === 'penalty' ? team(t)[5] : near(x, y, list);
       m.phase = 'set';
       m.set = { kind, t, taker, x, y, age: 0, moved: false };
       m.last = t;
@@ -186,12 +194,13 @@ const Match = (() => {
         p.act = null; p.vx = p.vy = 0;
         const [gx, gy] = s.kind === 'kickoff' ? [W / 2 - dir(s.t) * 10, MID - 9] : s.kind === 'throw' ? [s.x + dir(s.t) * 5, MID] : [goalX(s.t), MID];
         p.a = Math.atan2(gy - s.y, gx - s.x);
-        if (s.kind === 'penalty') for (const q of m.players) if (!q.gk && q !== p) { q.x = goalX(s.t) - dir(s.t) * (BOX_X + 2 + q.i * 0.8); q.y = 8 + q.i * 3.4 + q.t * 1.5; q.vx = q.vy = 0; }
+        if (s.kind === 'penalty') for (const q of m.players) if (!q.gk && q !== p) { if (m.pens) { q.x = W / 2 + (q.t ? 1 : -1) * (1.5 + q.i); q.y = 8 + q.i * 3.6; } else { q.x = goalX(s.t) - dir(s.t) * (BOX_X + 2 + q.i * 0.8); q.y = 8 + q.i * 3.4 + q.t * 1.5; } q.vx = q.vy = 0; }
       }
       for (const q of m.players) if (q !== p) { if (s.kind === 'kickoff' || s.kind === 'penalty') { if (q.gk) keeper(q, dt); else go(q, 0, 0, dt); } else brain(q, dt); }
       if (!s.moved) return;
       const aim = Math.hypot(input.x, input.y) > 0.3;
-      if (mine(p) && aim) p.a += turn(p.a, Math.atan2(input.y, input.x)) * (1 - Math.exp(-dt * 14));
+      if (s.kind === 'penalty') p.a = (s.t ? Math.PI : 0) + (mine(p) ? clamp(input.y, -1, 1) * 0.45 : 0);      // leans towards the corner
+      else if (mine(p) && aim) p.a += turn(p.a, Math.atan2(input.y, input.x)) * (1 - Math.exp(-dt * 14));
       p.x = s.x - Math.cos(p.a) * back; p.y = s.y - Math.sin(p.a) * back; p.vx = p.vy = 0;
       if (s.kind === 'throw') { p.y = s.y; b.z = 1.9; }
       if (s.age < 0.75) { m.charging = false; return; }
@@ -207,12 +216,43 @@ const Match = (() => {
         }
         return;
       }
-      if (s.age > (mine(p) ? 9 : 1.35)) { if (s.kind === 'penalty') shoot(p, 0.35 + rnd() * 0.4, rnd() < 0.5 ? -0.85 : 0.85); else if (s.kind === 'corner') cross(p); else if (s.kind === 'free' && Math.abs(goalX(s.t) - s.x) < 17 && Math.abs(s.y - MID) < 11) shoot(p, 0.5 + rnd() * 0.25, rnd() < 0.5 ? -0.8 : 0.8); else { const q = bestPass(p, true); if (q) passTo(p, q); else setPass(p); } }
+      if (s.age > (mine(p) ? 9 : human && s.kind === 'penalty' ? 2.4 : 1.35)) { if (s.kind === 'penalty') shoot(p, 0.35 + rnd() * 0.4, rnd() < 0.5 ? -0.85 : 0.85); else if (s.kind === 'corner') cross(p); else if (s.kind === 'free' && Math.abs(goalX(s.t) - s.x) < 17 && Math.abs(s.y - MID) < 11) shoot(p, 0.5 + rnd() * 0.25, rnd() < 0.5 ? -0.8 : 0.8); else { const q = bestPass(p, true); if (q) passTo(p, q); else setPass(p); } }
     }
     function setPass(p) { const q = facing(p, p.a, m.set.kind === 'kickoff' ? 1.5 : 0.8); if (q) passTo(p, q); else passAhead(p, p.a); }
     function cross(p) {
       const inside = field(p.t).filter(q => q !== p && inBox(q.x, q.y, 1 - p.t)), q = inside[Math.floor(rnd() * inside.length)] || bestPass(p, true);
       if (q) passTo(p, q, true); else passAhead(p, Math.atan2(MID - p.y, goalX(p.t) - dir(p.t) * 7 - p.x));
+    }
+
+    // ---------- Penalties after a draw ----------
+    function kick() {
+      const s = m.pens, t = s.turn, n = s.kicks[t].length;
+      for (const p of m.players) { p.act = null; p.cool = 0; p.vx = p.vy = 0; if (p.gk) Object.assign(p, { x: homeX(p.t) + dir(p.t) * 0.3, y: MID, a: p.t ? Math.PI : 0 }); }
+      s.time = 0;
+      restart('penalty', t, goalX(t) - dir(t) * SPOT, MID, team(t)[5 - n % 5]);
+      emit('kick', { t });
+    }
+    function kicked(scored) {
+      const s = m.pens;
+      s.kicks[s.turn].push(scored);
+      emit('kicked', { t: s.turn, scored });
+      m.shot = null; free();
+      const [a, b] = s.kicks, sum = k => k.filter(Boolean).length, left = k => Math.max(0, 5 - k.length);
+      s.score = [sum(a), sum(b)];
+      s.turn = 1 - s.turn;
+      const over = a.length <= 5 && b.length <= 5 ? s.score[0] > s.score[1] + left(b) || s.score[1] > s.score[0] + left(a) || !left(a) && !left(b) && s.score[0] !== s.score[1] : a.length === b.length && s.score[0] !== s.score[1];
+      m.phase = 'kicked'; m.wait = 1.7; s.over = over;
+    }
+    function shootout(dt) {                                                     // only the ball and the keeper move
+      const s = m.pens, k = team(1 - s.turn)[0];
+      s.time += dt;
+      if (m.shot) m.shot.age += dt;
+      keeper(k, dt);
+      k.x = clamp(k.x + k.vx * dt, -0.2, W + 0.2); k.y += k.vy * dt; k.step += Math.hypot(k.vx, k.vy) * dt * 0.42;
+      roll(dt);
+      if (m.phase !== 'play') return;
+      if (!m.owner) touch(dt);
+      if (m.owner || !m.shot || s.time > 2.4 || b.x < 0 || b.x > W) kicked(false);
     }
 
     // ---------- The computer's players ----------
@@ -263,12 +303,13 @@ const Match = (() => {
       }
       if (shot) {
         const vx = b.vx * -out;                                                 // speed towards this goal
-        if (vx > 3 && shot.age > s.react) {
+        if (vx > 3 && shot.age > (shot.side || shot.guess < 0.5 && shot.react ? 0.06 : shot.react ?? s.react)) {
+          const far = shot.reach ?? s.reach;
           const gap = (b.x - p.x) * out, t = Math.max(0, gap / vx), y = b.y + b.vy * t;
-          if (shot.guess < 0.42) shot.side ??= rnd() < 0.5 ? -1 : 1;             // at a penalty the keeper often has to guess
+          if (shot.guess < 0.5) shot.side ??= rnd() < 0.5 ? -1 : 1;             // at a penalty the keeper often has to guess
           const want = shot.side ? MID + shot.side * 2.6 : clamp(y, MID - GOAL / 2 - 0.4, MID + GOAL / 2 + 0.4), dy = want - p.y;
           if (Math.abs(dy) > 0.9 && t < 0.55 && !p.act) p.act = { kind: 'dive', t: 0, time: 0.8, side: Math.sign(dy) };
-          const v = p.act?.kind === 'dive' ? 7.4 * s.reach : 4.6 * s.reach;
+          const v = p.act?.kind === 'dive' ? 7.4 * far : 4.6 * far;
           p.vx *= 1 - Math.min(1, dt * 8); p.vy += (clamp(dy * 9, -v, v) - p.vy) * (1 - Math.exp(-dt * 14));
           p.a = Math.atan2(b.y - p.y, b.x - p.x);
           return;
@@ -387,7 +428,7 @@ const Match = (() => {
         if (p.cool > 0 || ['down', 'slide', 'trip'].includes(p.act?.kind)) continue;
         const d = dist(p, b);
         if (p.gk) {
-          const shot = m.shot && m.shot.t !== p.t, reach = p.act?.kind === 'dive' ? 1.25 * skill[p.t].reach : 0.95;
+          const shot = m.shot && m.shot.t !== p.t, reach = p.act?.kind === 'dive' ? 1.25 * (m.shot?.reach ?? skill[p.t].reach) : 0.95;
           if (d < reach && b.z < 2.5 && inBox(b.x, b.y, p.t)) {
             if (shot && !m.shot.counted) { m.shot.counted = true; m.stats[1 - p.t].on++; }
             if (shot && speed > 13 && rnd() < clamp((speed - 16) * 0.05 + (d > 0.8 ? 0.1 : 0), 0, 0.7)) {       // too hard to hold
@@ -420,6 +461,7 @@ const Match = (() => {
       emit('header', { p, attack });
     }
     function goal(t) {
+      if (m.pens) return kicked(true);
       if (m.shot && !m.shot.counted && m.shot.t === t) m.stats[t].on++;
       m.score[t]++;
       const by = m.lastMan;
@@ -449,10 +491,10 @@ const Match = (() => {
 
     // ---------- One small step in time ----------
     let wasA = false, wasB = false;
-    m.clock = 0; m.chase = [null, null]; m.press = [null, null]; m.help = [null, null];
+    m.clock = 0; m.hold2 = 0; m.pens = null; m.chase = [null, null]; m.press = [null, null]; m.help = [null, null];
     m.step = (dt, input = { x: 0, y: 0, a: false, b: false }) => {
       const pressed = { a: input.a && !wasA, b: input.b && !wasB }, released = { a: !input.a && wasA, b: !input.b && wasB };
-      wasA = input.a; wasB = input.b;
+      wasA = input.a; wasB = input.b; m.hold2 = input.y;
       m.clock += dt;
       if (m.phase === 'end') return;
       for (const p of m.players) {
@@ -460,6 +502,13 @@ const Match = (() => {
         if (p.act && (p.act.t += dt) >= p.act.time) p.act = null;
       }
       if (m.phase === 'kickoff') lineUp(m.half === 1 ? 0 : 1);
+      if (m.phase === 'kicked') {
+        b.x = clamp(b.x + b.vx * dt, -1.7, W + 1.7); b.y += b.vy * dt; b.z = Math.max(0, b.z + b.vz * dt); b.vz -= GRAVITY * dt; b.vx *= 0.93; b.vy *= 0.93;
+        for (const p of m.players) { go(p, 0, 0, dt); p.x += p.vx * dt; p.y += p.vy * dt; }
+        if ((m.wait -= dt) <= 0) { if (m.pens.over) { m.phase = 'end'; emit('end', {}); } else kick(); }
+        return;
+      }
+      if (m.pens && m.phase === 'play') return shootout(dt);
       if (m.phase === 'goal' || m.phase === 'half') {
         m.wait -= dt;
         for (const p of m.players) {
@@ -475,11 +524,11 @@ const Match = (() => {
       }
       const o = m.owner;
       if (m.phase === 'play') {
-        m.time += dt;
+        if (!m.pens) m.time += dt;
         if (o) m.stats[o.t].have += dt;
         if (m.time >= seconds && !m.shot) {                                     // a shot in the air still counts
           free();
-          if (m.half === 1) { m.phase = 'half'; m.wait = 3.5; emit('half', {}); } else { m.phase = 'end'; emit('end', {}); }
+          if (m.half === 1) { m.phase = 'half'; m.wait = 3.5; emit('half', {}); } else if (knockout && m.score[0] === m.score[1]) { m.pens = { kicks: [[], []], score: [0, 0], turn: 0, time: 0 }; m.phase = 'kicked'; m.wait = 3.2; emit('pens', {}); } else { m.phase = 'end'; emit('end', {}); }
           return;
         }
       }
@@ -515,6 +564,6 @@ const Match = (() => {
     lineUp(0);
     return m;
   }
-  return { create, W, H, GOAL, BAR, BOX_X, BOX_Y, SPOT, MID, LEVELS, MATES, clamp, dist, turn };
+  return { create, between, W, H, GOAL, BAR, BOX_X, BOX_Y, SPOT, MID, LEVELS, MATES, clamp, dist, turn };
 })();
 if (typeof module !== 'undefined') module.exports = Match;

@@ -83,7 +83,7 @@ GAMES = [
         "tall": True,
         "title": "Pocket Cup",
         "tagline": "Small football from an old phone",
-        "description": "Quick 8-bit football: pass, shoot and tackle, with sixteen countries to pick from.",
+        "description": "Quick 8-bit football with sixteen countries. Play one match, or win the championship: groups, knockouts and penalties.",
         "help": "Pass to the teammate you are facing, hold to shoot harder, and tackle to win the ball back. "
                 "Works with touch, a keyboard or a game controller.",
     },
