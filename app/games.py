@@ -87,6 +87,16 @@ GAMES = [
         "help": "Pass to the teammate you are facing, hold to shoot harder, and tackle to win the ball back. "
                 "Works with touch, a keyboard or a game controller.",
     },
+    {
+        "slug": "lions-against-bots",
+        "icon": "icon.webp",
+        "tall": True,
+        "title": "Lions Against Bots",
+        "tagline": "Three friends, one kafana, a robot army",
+        "description": "An arcade beat 'em up for one to three players, starting at Paradisos kod Mire.",
+        "help": "Press 1, 2 or 3 to join at any moment, alone or together on one keyboard, or with a game controller. "
+                "Hit robots to fill your ultimate, and visit Trovač for a drink. Works with touch too.",
+    },
 ]
 
 
