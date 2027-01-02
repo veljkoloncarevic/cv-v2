@@ -19,6 +19,8 @@
   .group button { min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: none; font-size: 17px; }
   .group button:hover { background: var(--hover); }
   .tools .tool { width: 44px; padding: 0; }
+  .dialog .tools .tool { display: grid; width: 48px; min-height: 48px; margin: 0; padding: 0; background: none; } .dialog .tools .tool:hover { background: var(--hover); } .dialog .tools .tool[hidden], .dialog .tools .tool:nth-child(2) { display: none; }
+  .dialog .tools { justify-content: flex-end; min-height: 44px; margin: -8px -6px 4px; background: none; }
   .tools .tool:nth-child(2) { display: none; }   /* this game has one look */
   .score { gap: 10px; padding: 0 14px; font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .score b { font-size: 28px; }
@@ -71,7 +73,7 @@
   .setup__go .button { min-height: 54px; flex: 1; font-size: 20px; }
   .table { width: 100%; border-collapse: collapse; font-size: 18px; } .table td { padding: 5px 0; text-align: center; } .table td:nth-child(2) { font-weight: 400; } .table td:nth-child(odd) { width: 25%; font-size: 21px; }
   .toast { font-size: 18px; top: 72px; width: max-content; }
-  @media (max-width: 480px) { .tools .tool:nth-child(4), .tools .tool:nth-child(5) { display: none; } .groups section { padding: 8px 8px 10px; } .groups table { font-size: 16px; } .groups th { font-size: 13px; } .groups th, .groups td { padding: 4px 2px; } .groups .flag { margin-right: 5px; } .tree { gap: 7px; } .tie div { gap: 5px; padding: 5px 6px; } .tie { font-size: 16px; } .score { gap: 7px; padding: 0 10px; font-size: 17px; } .score b { font-size: 23px; } .score time { min-width: 32px; } .flag { width: 24px; height: 16px; } .group button { padding: 0 11px; } .tools .tool { width: 40px; } .score span { display: none; } .pad { width: 200px; height: 166px; } .pad button { width: 102px; height: 102px; font-size: 18px; } }
+  @media (max-width: 480px) { .top .tool:nth-child(4), .top .tool:nth-child(5) { display: none; } .groups section { padding: 8px 8px 10px; } .groups table { font-size: 16px; } .groups th { font-size: 13px; } .groups th, .groups td { padding: 4px 2px; } .groups .flag { margin-right: 5px; } .tree { gap: 7px; } .tie div { gap: 5px; padding: 5px 6px; } .tie { font-size: 16px; } .score { gap: 7px; padding: 0 10px; font-size: 17px; } .score b { font-size: 23px; } .score time { min-width: 32px; } .flag { width: 24px; height: 16px; } .group button { padding: 0 11px; } .tools .tool { width: 40px; } .score span { display: none; } .pad { width: 200px; height: 166px; } .pad button { width: 102px; height: 102px; font-size: 18px; } }
   @media (max-height: 420px) { .pad { transform: scale(.88); transform-origin: right bottom; } body.touch #map { top: auto; bottom: 8px; width: 110px; height: 70px; margin-left: -55px; } body.touch .call { top: 62px; } .keys { display: none; } }
 </style>
 </head>
@@ -256,13 +258,14 @@ function show() {
 
 // ---------- Menus ----------
 let now = null;
-function leave() { if (now) { now.close(); now.remove(); now = null; } }
+function leave() { if (now) { document.querySelector('.top').append($('tools')); now.close(); now.remove(); now = null; } }
 function sheet(cls, label, back) {                                              // one screen at a time; Escape goes back
   leave(); letGoAll();
   const d = document.createElement('dialog');
   d.className = cls; d.setAttribute('aria-label', label);
   d.addEventListener('cancel', e => { e.preventDefault(); back?.(); });
   document.body.append(d); d.showModal(); now = d;
+  queueMicrotask(() => { if (now === d) d.prepend($('tools')); });                 // an open menu blocks everything behind it, so the sound buttons come along
   return d;
 }
 function button(place, label, act, cls = 'button', small = '') {
@@ -330,7 +333,7 @@ function options(back) {
   d.innerHTML = '<h2>Options</h2><h3>Look</h3><div class="picks" data-k="look"></div><h3>Pitch</h3><div class="picks" data-k="calm"></div><h3>View</h3><div class="picks" data-k="zoom"></div><h3>Music</h3><div class="picks" id="music"></div><div class="setup__go"></div>';
   picks(d, setup, { look: [['Colour', '8-bit colour'], ['Pocket', 'Pocket phone']], calm: [[false, 'Striped'], [true, 'Calm, no stripes']], zoom: Object.keys(ZOOMS).map(z => [z, z]) }, () => setTimeout(dress));
   const b = button(d.querySelector('#music'), '', () => { tools[3].click(); label(); }), label = () => { b.textContent = Puzzle.load('puzzle-music', true) ? 'Turn music off' : 'Turn music on'; };
-  b.className = ''; label();
+  b.className = ''; label(); d.addEventListener('click', label);
   if (!tools[4].hidden) button(d.querySelector('#music'), 'Next tune', () => tools[4].click(), '');
   button(d.querySelector('.setup__go'), 'Done', back);
 }
