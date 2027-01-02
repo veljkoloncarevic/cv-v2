@@ -5,7 +5,7 @@
   margin: 0 auto;
   padding: clamp(1.25rem, 3vw, 2.25rem) var(--pad-x) 3rem;
 }
-.games-page__title { margin: 0 0 1.25rem; color: var(--navy); font-size: var(--fs-name); line-height: 1.2; }
+.games-page__title { margin: 0 0 1.25rem; color: var(--head); font-size: var(--fs-name); line-height: 1.2; }
 
 /* picker */
 .games-list {
@@ -27,9 +27,9 @@
   color: var(--ink);
   text-decoration: none;
 }
-.gamecard:hover { border-color: var(--navy); background: #f6f7fc; }
+.gamecard:hover { border-color: var(--head); background: var(--card-hover); }
 .gamecard__icon { flex: none; width: 104px; height: 104px; }
-.gamecard__title { display: block; color: var(--navy); font-size: var(--fs-section); font-weight: 700; line-height: 1.25; }
+.gamecard__title { display: block; color: var(--head); font-size: var(--fs-section); font-weight: 700; line-height: 1.25; }
 .gamecard__text { display: block; margin-top: .25rem; color: var(--muted); }
 
 /* one game */
@@ -70,3 +70,5 @@
   .game__frame { aspect-ratio: 4 / 5; }
   .game__frame--tall { aspect-ratio: 4 / 7; }
 }
+
+[data-theme="dark"] .game__full { background: #1748b5; }

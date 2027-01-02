@@ -1,0 +1,17 @@
+{# Picks light or dark before anything is drawn, so a dark page never flashes white.
+   The choice made with the switch wins; without one the device setting decides. #}
+<meta name="color-scheme" content="light dark">
+<script>
+(function () {
+  var root = document.documentElement, device = window.matchMedia('(prefers-color-scheme: dark)');
+  function apply() {
+    var saved = null;
+    try { saved = localStorage.getItem('site-theme'); } catch (e) {}
+    root.dataset.theme = saved === 'dark' || saved === 'light' ? saved : device.matches ? 'dark' : 'light';
+    root.dispatchEvent(new Event('themechange'));
+  }
+  apply();
+  device.addEventListener('change', apply);
+  window.addEventListener('storage', apply);
+})();
+</script>
